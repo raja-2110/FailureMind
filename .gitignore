@@ -1,0 +1,9 @@
+.env
+*.db
+__pycache__/
+.venv/
+mobile/android/
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter*
+.idea/
