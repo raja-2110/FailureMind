@@ -1,0 +1,22 @@
+"""Generate Android host files without modifying application sources."""
+import subprocess
+import tempfile
+import shutil
+from pathlib import Path
+
+root = Path(__file__).resolve().parent / "mobile"
+android = root / "android"
+if not android.exists():
+    with tempfile.TemporaryDirectory() as folder:
+        project = Path(folder) / "failuremind"
+        subprocess.run(["flutter", "create", "--org", "dev.failuremind", "--platforms=android",
+                        "--no-pub", str(project)], check=True, shell=__import__('os').name == 'nt')
+        source = project / "android"
+        debug = source / "app/src/debug/AndroidManifest.xml"
+        debug.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<uses-permission android:name="android.permission.INTERNET"/>
+<application android:usesCleartextTraffic="true"/>
+</manifest>""", encoding="utf8")
+        main = source / "app/src/main/AndroidManifest.xml"
+        main.write_text(main.read_text(encoding="utf8").replace('android:label="failuremind"', 'android:label="FailureMind"'), encoding="utf8")
+        shutil.copytree(source, android)
