@@ -1,0 +1,43 @@
+name: FailureMind
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      FM_PASSWORD: temporaryCIonly
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt httpx
+      - run: cd backend && python -m unittest -v
+      - run: docker compose up -d --build
+      - run: |
+          curl --retry 15 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8000/health
+          curl -fsS -X POST http://127.0.0.1:8000/api/v1/check | grep PostgreSQL
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: python setup.py
+      - run: |
+          cd mobile
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FailureMind-debug
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
