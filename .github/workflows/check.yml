@@ -16,7 +16,7 @@ jobs:
       - run: cd backend && python -m unittest -v
       - run: docker compose up -d --build
       - run: |
-          curl --retry 15 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8000/health
+          curl --retry 15 --retry-all-errors --max-time 5 --retry-delay 2 -fsS http://127.0.0.1:8000/health
           curl -fsS -X POST http://127.0.0.1:8000/api/v1/check | grep PostgreSQL
   android:
     runs-on: ubuntu-latest
