@@ -70,7 +70,7 @@ extension Evidence on Service {
   String encode() => jsonEncode({
     'url':url.toString(), 'open':open, 'good':good, 'events':events,
     'outcomes':outcomes, 'signal':signal,
-    'rows':[for (final r in rows) [r.code,r.ms,r.at.millisecondsSinceEpoch]]
+    'rows':[for (final r in rows) [r.code,r.ms,r.at.microsecondsSinceEpoch]]
   });
 
   String get investigation {
@@ -95,7 +95,7 @@ Service decodeService(String encoded) {
   s.outcomes.addAll((d['outcomes'] as List).cast<bool>());
   s.signal = d['signal'];
   for (final r in d['rows']) {
-    s.rows.add((code:r[0] as int, ms:r[1] as int, at:DateTime.fromMillisecondsSinceEpoch(r[2])));
+    s.rows.add((code:r[0] as int, ms:r[1] as int, at:DateTime.fromMicrosecondsSinceEpoch(r[2])));
   }
   return s;
 }

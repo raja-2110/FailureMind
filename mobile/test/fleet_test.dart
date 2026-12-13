@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:failuremind/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('restores idle services and rejects HTTP', (tester) async {
+    const channel = MethodChannel("failuremind/alerts");
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => call.method == "collect" ? "[]" : true);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     SharedPreferences.setMockInitialValues({'services': <String>['https://example.org/health']});
     await tester.pumpWidget(const FailureMind());
     await tester.pumpAndSettle();

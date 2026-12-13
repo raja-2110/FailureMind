@@ -22,7 +22,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   Future<void> collect() async {
     if (prefs == null) return;
     try {
-      final raw = await channel.invokeMethod<String>('collect');
+      final raw = await channel.invokeMethod<String>('collect').timeout(const Duration(seconds: 3));
       if (!mounted || raw == null || raw == '[]') return;
       for (final item in jsonDecode(raw)) {
         final service = services.where((s) => s.url.toString() == item[0]).firstOrNull;
