@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'monitor.dart';
 
-bool breach(Result r) => r.code < 200 || r.code >= 400 || r.ms >= 1500;
+
 
 extension Reliability on Service {
   Map<String,dynamic> get summary {
     final values = rows.where((r) => r.code > 0).map((r) => r.ms).toList()..sort();
-    return {'checks':rows.length, 'breaches':rows.where(breach).length,
+    return {'checks':rows.length, 'breaches':breaches,
       'p95':values.isEmpty ? null : values[(values.length*.95).ceil()-1],
       'last':rows.first.code,'active':open};
   }
@@ -187,7 +187,7 @@ class _ReportsState extends State<Reports> {
           Text('${i+1}  /  ${list[i].url.host}',style:Theme.of(context).textTheme.titleMedium),
           Text(list[i].url.path),
           const SizedBox(height:10),
-          LinearProgressIndicator(value:1-list[i].rows.where(breach).length/list[i].rows.length,
+          LinearProgressIndicator(value:1-list[i].breaches/list[i].rows.length,
             color:Colors.tealAccent,backgroundColor:Colors.orange),
           const SizedBox(height:8),
           Text(describe(data[i])),

@@ -1,4 +1,12 @@
-# FailureMind 0.6 • Android developer preview
+# FailureMind 0.7 • Android developer preview
+
+## Version 0.7
+
+- New installations show a short guide. Use the question mark to reopen it. The dashboard sorts connection failures and HTTP 5xx first, followed by warnings, recovering incidents and clear services. A warning that becomes critical generates a new alert. These are rules, not predictions.
+- Expand an endpoint and choose Latency limit (250 to 7500 ms in 250 ms steps). Changes apply to future direct checks. Background results include the limit used at sampling time. The report, chart and prediction history preserve the original decisions. Forecasts may mix different policies until old samples expire. Server demo thresholds are separate.
+- Settings allows 15, 30, 60 or 120 seconds between foreground polls. Background scheduling is separate. Critical alerts only suppresses warnings and recovery notifications. Device alerts and background checks remain opt-in.
+- Device takes a local snapshot when opened or refreshed. CPU measures FailureMind process time divided by elapsed time, with one core at 100%. RAM uses system available memory. Storage measures space available to the app on its data volume. Battery percentage, power connection and battery temperature depend on Android reporting. These readings are not exported, stored or sent to the server.
+- Before distribution, test on the intended phone with notifications granted and denied, battery saver on and off, a scheduled check after reboot, and the same signing key across upgrades. Do not rely on evaluation builds for continuous production alerts.
 
 ## Version 0.6
 
@@ -27,7 +35,7 @@ The Actions artifact includes app-debug.apk and SHA256SUMS. Compare Get-FileHash
 
 ## Version 0.4
 
-- Connections → Background checks opts in to Android JobScheduler for every saved HTTPS service. An internet connection is required. Android can delay the 15-minute interval, especially under battery restrictions. The schedule survives reboot. Turn it off before removing the app from active use. Foreground live checks are independent.
+- Settings → Background checks opts in to Android JobScheduler for every saved HTTPS service. An internet connection is required. Android can delay the 15-minute interval, especially under battery restrictions. The schedule survives reboot. Turn it off before removing the app from active use. Foreground live checks are independent.
 - Enable Device alerts separately. The job posts local failure notifications. On return to the app, queued observations are applied in time order, skipping older results. The device holds up to 160 pending checks across all services. Per service it saves 20 observations, 20 incident transitions and 240 binary outcomes. Remove a service to clear its dashboard history. Never put secrets in URLs.
 - Expand a card to see what the latest HTTP result suggests checking. These are possible explanations. Service or network logs are needed to confirm a cause.
 - Markov v1 estimates a threshold breach on the next observed check, regardless of the interval. With at least 60 outcomes it fits a two-state transition table on the earliest two thirds with Laplace smoothing. Both states need five training transitions. The last third must contain both outcomes. The displayed estimate must beat the training base rate on held-out Brier loss (lower is better). This experimental check is per service. It mixes handset network failures and service symptoms and has no independent production validation.
@@ -40,12 +48,12 @@ Install the debug APK from the latest successful Actions run. When upgrading bet
 
 1. Open Services and add a read-only HTTPS health URL you are authorized to monitor. Avoid paths containing secrets. The phone saves up to eight URLs in local preferences. Adding a service checks all configured services once. Launching the app restores the last saved results.
 2. Tap Check all or enable Live checks for 30-second foreground polling. Expand a card for the last five results and a 20-check chart. The phone times GET response headers, follows no redirects and discards the body. A redirect counts as reachable. Failures include device connectivity problems.
-3. In Connections, enable Device alerts if desired. Android may request notification permission. Only the hostname and transition details appear in local notifications. Live checks pause outside the app. Results, alert preferences and incidents persist locally.
-4. Direct checks open an incident on transport failure, HTTP 4xx/5xx or latency at least 1500 ms. Two successful checks below that threshold resolve it. A separate statistical warning requires five prior HTTP 2xx/3xx results and a latency exceeding both 3x their median and the median plus 200 ms. This is an explanatory heuristic, with no trained model.
+3. In Settings, enable Device alerts if desired. Android may request notification permission. Only the hostname and transition details appear in local notifications. Live checks pause outside the app. Results, alert preferences and incidents persist locally.
+4. Direct checks open an incident on transport failure, HTTP 4xx/5xx or latency at the service limit or above (default 1500 ms). Two successful checks below that threshold resolve it. A separate statistical warning requires five prior HTTP 2xx/3xx results and a latency exceeding both 3x their median and the median plus 200 ms. This is an explanatory heuristic, with no trained model.
 
 ## Optional server
 
-Connections also opens the previous USB dashboard or an HTTPS FailureMind server. Start with a private deployment behind a trusted TLS proxy. Provide FM_VIEW_TOKEN as a random 32-byte hex value through the host secret manager, set FM_OPERATOR to a display name and use a distinct FM_INGEST_TOKEN. Use a persistent PostgreSQL database. Never expose the local development Compose configuration or set FM_LOCAL_DOCKER on a public host. Configure the proxy to rate limit requests and avoid logging authorization headers. Keep the backend private unless access checks have been verified.
+Settings also opens the previous USB dashboard or an HTTPS FailureMind server. Start with a private deployment behind a trusted TLS proxy. Provide FM_VIEW_TOKEN as a random 32-byte hex value through the host secret manager, set FM_OPERATOR to a display name and use a distinct FM_INGEST_TOKEN. Use a persistent PostgreSQL database. Never expose the local development Compose configuration or set FM_LOCAL_DOCKER on a public host. Configure the proxy to rate limit requests and avoid logging authorization headers. Keep the backend private unless access checks have been verified.
 
 Enter only the trusted HTTPS origin and viewer token on the phone. The app keeps the token in memory for the route and disables redirects. Going back leaves the viewer session. Rotate the server token to revoke it. This is one operator per deployment with shared visibility, without multi-tenant accounts or managed hosting.
 

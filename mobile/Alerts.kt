@@ -46,6 +46,32 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "failuremind/alerts").setMethodCallHandler { call, result ->
             when (call.method) {
+                "health" -> {
+                    val start = android.os.Process.getElapsedCpuTime()
+                    val clock = android.os.SystemClock.elapsedRealtime()
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        try {
+                            val elapsed = (android.os.SystemClock.elapsedRealtime() - clock).coerceAtLeast(1L)
+                            val cpu = (android.os.Process.getElapsedCpuTime() - start) * 100.0 / elapsed
+                            val memory = ActivityManager.MemoryInfo()
+                            (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+                            val disk = android.os.StatFs(filesDir.absolutePath)
+                            val battery = registerReceiver(null,android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                            val level = battery?.getIntExtra("level",-1) ?: -1
+                            val scale = battery?.getIntExtra("scale",0) ?: 0
+                            val temp = battery?.getIntExtra("temperature",-999) ?: -999
+                            result.success(mapOf(
+                                "cpu" to cpu, "cores" to Runtime.getRuntime().availableProcessors(),
+                                "ram" to memory.totalMem, "available" to memory.availMem,
+                                "low" to memory.lowMemory, "disk" to disk.totalBytes,
+                                "free" to disk.availableBytes,
+                                "battery" to if (level >= 0 && scale > 0) level*100/scale else null,
+                                "temperature" to if (temp != -999) temp/10.0 else null,
+                                "plugged" to ((battery?.getIntExtra("plugged",0) ?: 0) != 0)
+                            ))
+                        } catch (_: Exception) { result.error("unavailable","Device readings unavailable",null) }
+                    }, 750L)
+                }
                 "exportPdf" -> {
                     val bytes = call.arguments as? ByteArray
                     if (bytes == null || document != null) result.error("busy","Export unavailable",null)
@@ -65,7 +91,7 @@ class MainActivity : FlutterActivity() {
                     val store = getSharedPreferences("monitor", MODE_PRIVATE)
                     try {
                         synchronized(MonitorJob.lock) {
-                            store.edit().putStringSet("urls",urls).putBoolean("alerts",call.argument<Boolean>("alerts")==true).commit()
+                            store.edit().putBoolean("criticalOnly",call.argument<Boolean>("criticalOnly")==true).putString("limits",org.json.JSONObject(call.argument<Map<String,Int>>("limits").orEmpty()).toString()).putStringSet("urls",urls).putBoolean("alerts",call.argument<Boolean>("alerts")==true).commit()
                         }
                         if (urls.isEmpty()) {
                             scheduler.cancel(MonitorJob.ID)
@@ -150,15 +176,17 @@ class MonitorJob : android.app.job.JobService() {
                 synchronized(lock) {
                     if (!stopped && store.getStringSet("urls", emptySet())!!.contains(url)) {
                         val q = org.json.JSONArray(store.getString("queue","[]"))
-                        q.put(org.json.JSONArray().put(url).put(code).put(ms).put(System.currentTimeMillis()))
+                        val limit = org.json.JSONObject(store.getString("limits","{}")).optInt(url,1500)
+                        q.put(org.json.JSONArray().put(url).put(code).put(ms).put(System.currentTimeMillis()).put(limit))
                         while (q.length() > 160) q.remove(0)
                         store.edit().putString("queue",q.toString()).apply()
-                        if (store.getBoolean("alerts",false) && (code !in 200..399 || ms >= 1500)) {
+                        if (store.getBoolean("alerts",false) && (!store.getBoolean("criticalOnly",false) || code !in 100..499) && (code !in 200..399 || ms >= limit)) {
                             try {
                                 val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this,"incidents") else Notification.Builder(this)
                                 val tap = PendingIntent.getActivity(this, 0, android.content.Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+                                val rank = if (code !in 100..599 || code >= 500) "Critical" else "Warning"
                                 val n = b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(java.net.URL(url).host)
-                                    .setContentText("Background check failed • ${ms}ms").setContentIntent(tap).setAutoCancel(true).build()
+                                    .setContentText("$rank • ${ms}ms").setContentIntent(tap).setAutoCancel(true).build()
                                 (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(url.hashCode(),n)
                             } catch (_: Exception) { /* permission may have been revoked */ }
                         }

@@ -34,6 +34,15 @@ Future<Result> measure(Uri uri) async {
 
 class Service {
   final Uri url;
+  int limit = 1500;
+  int get breaches => outcomes.reversed.take(rows.length).where((v)=>v).length;
+  int get priority {
+    if (!open || rows.isEmpty) return 0;
+    if (good > 0) return 1;
+    final code = rows.first.code;
+    return code < 100 || code >= 500 ? 3 : 2;
+  }
+  String get severity => ['Clear','Recovering','Warning','Critical'][priority];
   final dependencies = <String>{};
   Service(this.url);
   final rows = <Result>[];
@@ -43,7 +52,8 @@ class Service {
   int good = 0;
   String? signal;
 
-  String? record(Result r) {
+  String? record(Result r, {int? sampledLimit}) {
+    final previous = priority;
     final baseline = rows.where((x) => x.code >= 200 && x.code < 400)
         .map((x) => x.ms).toList()..sort();
     final median = baseline.isEmpty ? 0 : baseline[baseline.length ~/ 2];
@@ -51,14 +61,15 @@ class Service {
         ? 'Unusual latency • baseline median ${median}ms' : null;
     rows.insert(0, r);
     if (rows.length > 20) rows.removeLast();
-    final bad = r.code < 200 || r.code >= 400 || r.ms >= 1500;
+    final bad = r.code < 200 || r.code >= 400 || r.ms >= (sampledLimit ?? limit);
     outcomes.add(bad);
     if (outcomes.length > 240) outcomes.removeAt(0);
     good = bad ? 0 : good + 1;
-    if ((bad && !open) || (open && good >= 2)) {
+    final escalated = open && previous < 3 && priority == 3;
+    if ((bad && !open) || escalated || (open && good >= 2)) {
       open = bad;
       final reason = r.code == 0 ? 'Connection failed' : 'HTTP ${r.code} • ${r.ms}ms';
-      final message = '${open ? "Incident opened" : "Recovered"} • $reason';
+      final message = '${escalated ? "Escalated" : open ? "Incident opened" : "Recovered"} • $reason';
       events.insert(0, '$message\n${r.at.toString().split(".").first}');
       if (events.length > 20) events.removeLast();
       return message;
@@ -69,7 +80,7 @@ class Service {
 
 extension Evidence on Service {
   String encode() => jsonEncode({
-    'url':url.toString(), 'open':open, 'good':good, 'events':events,
+    'limit':limit, 'url':url.toString(), 'open':open, 'good':good, 'events':events,
     'dependencies':dependencies.toList(),
     'outcomes':outcomes, 'signal':signal,
     'rows':[for (final r in rows) [r.code,r.ms,r.at.microsecondsSinceEpoch]]
@@ -82,7 +93,7 @@ extension Evidence on Service {
     if (r.code >= 500) return 'HTTP ${r.code} from the server. Compare upstream logs and recent deployments.';
     if (r.code == 429) return 'HTTP 429 suggests rate limiting. Pause polling and review request quotas.';
     if (r.code >= 400) return 'HTTP ${r.code}. Verify the route and whether access requires authentication.';
-    if (r.ms >= 1500 || signal != null) return '${r.ms} ms to response headers. Compare server timing with another network to isolate delay.';
+    if (outcomes.last || signal != null) return '${r.ms} ms to response headers. Compare server timing with another network to isolate delay.';
     if (open) return 'One healthy response. Waiting for a second before resolving.';
     return 'No threshold breach in the latest check.';
   }
@@ -91,6 +102,7 @@ extension Evidence on Service {
 Service decodeService(String encoded) {
   final d = jsonDecode(encoded);
   final s = Service(endpoint(d['url']));
+  s.limit = d['limit'] ?? 1500;
   s.open = d['open'];
   s.good = d['good'];
   s.dependencies.addAll(((d['dependencies'] ?? []) as List).cast<String>());

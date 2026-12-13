@@ -5,7 +5,7 @@ from time import perf_counter
 from fastapi import FastAPI, HTTPException, Header, Request, BackgroundTasks
 from hmac import compare_digest
 
-app = FastAPI(title="FailureMind", version="0.6.0")
+app = FastAPI(title="FailureMind", version="0.7.0")
 
 
 def connect():
@@ -206,7 +206,7 @@ def investigate(report: Inquiry, authorization: str = Header(default="")):
         raise HTTPException(503, "AI provider disabled")
     prompt = ("Respond to the latest question, treating earlier questions as context. Analyze numbered services using only these check summaries. last=0 means transport failure, "
               "otherwise HTTP status. p95 is response latency in ms excluding transport failures. "
-              "Breach means transport failure, HTTP error or latency >=1500ms. "
+              "Breach means transport failure, HTTP error or latency at or above the configured threshold when sampled. "
               "Cite a service number and observed measurements, state uncertainty and suggest one safe "
               "read-only verification per affected service. No commands, links or definitive root causes.")
     payload = {"model":model, "messages":[{"role":"system","content":prompt},

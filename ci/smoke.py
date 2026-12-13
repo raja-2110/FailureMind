@@ -1,0 +1,39 @@
+"""Exercise the built APK on an isolated CI emulator without real endpoints."""
+import re
+import subprocess
+import time
+from pathlib import Path
+from xml.etree import ElementTree
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args],timeout=60)
+
+def capture(name):
+    Path(name+".png").write_bytes(adb("exec-out","screencap","-p"))
+
+def find(label):
+    for _ in range(8):
+        time.sleep(2)
+        try:
+            adb("shell","uiautomator","dump","/sdcard/window.xml")
+            root=ElementTree.fromstring(adb("exec-out","cat","/sdcard/window.xml"))
+        except (ElementTree.ParseError,subprocess.CalledProcessError):
+            continue
+        for node in root.iter("node"):
+            text=node.get("content-desc","")+" "+node.get("text","")
+            if label in text:
+                return node
+    capture("failure")
+    raise AssertionError(f"Missing screen content: {label}")
+
+adb("install","-r","apk/app-debug.apk")
+adb("shell","am","start","-W","-n","dev.failuremind.failuremind/.MainActivity")
+find("Your first check")
+capture("onboarding")
+target=find("Device")
+x,y,right,bottom=map(int,re.findall(r"\d+",target.get("bounds")))
+adb("shell","input","tap",str((x+right)//2),str((y+bottom)//2))
+find("System RAM")
+find("Data storage")
+capture("device")
+print("Android onboarding and native health smoke passed")

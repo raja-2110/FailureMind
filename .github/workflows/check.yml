@@ -71,3 +71,28 @@ jobs:
             mobile/build/app/outputs/flutter-apk/FailureMind-arm64-evaluation.apk
             mobile/build/app/outputs/flutter-apk/SHA256SUMS
           if-no-files-found: error
+  emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: FailureMind-debug
+          path: apk
+      - run: cd apk && sha256sum -c SHA256SUMS
+      - name: Allow the runner user to access the emulator accelerator
+        run: sudo chown "$(id -un)" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 ci/smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-screens
+          path: '*.png'

@@ -68,7 +68,7 @@ Future<Uint8List> reliabilityPdf(List<Map<String,dynamic>> summaries) async {
   final doc=pw.Document(title:'FailureMind reliability report');
   final now=DateTime.now().toUtc().toIso8601String();
   doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,margin:const pw.EdgeInsets.all(38),
-    footer:(context)=>pw.Text('FailureMind 0.6    /    ${context.pageNumber}',style:const pw.TextStyle(fontSize:9)),
+    footer:(context)=>pw.Text('FailureMind 0.7    /    ${context.pageNumber}',style:const pw.TextStyle(fontSize:9)),
     build:(context)=>[
       pw.Text('FAILUREMIND',style:pw.TextStyle(color:PdfColors.teal800,fontWeight:pw.FontWeight.bold)),
       pw.SizedBox(height:10),
@@ -79,7 +79,7 @@ Future<Uint8List> reliabilityPdf(List<Map<String,dynamic>> summaries) async {
       pw.SizedBox(height:12),
       for(int i=0;i<summaries.length;i++) pdfRow(i+1,summaries[i]),
       pw.SizedBox(height:16),
-      pw.Text('Breach criteria: no response, HTTP error, or latency of 1500 ms or more. Two consecutive healthy results resolve an incident.'),
+      pw.Text('Breach criteria: no response, HTTP error, or latency reaching the configured limit at check time. Two consecutive healthy results resolve an incident.'),
     ]));
   return doc.save();
 }

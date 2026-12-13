@@ -1,3 +1,4 @@
+import 'device.dart';
 import 'reports.dart';
 import 'dart:convert';
 import 'dart:async';
@@ -30,7 +31,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         if (service == null) continue;
         final at = DateTime.fromMillisecondsSinceEpoch(item[3]);
         if (service.rows.isNotEmpty && !at.isAfter(service.rows.first.at)) continue;
-        service.record((code:item[1] as int, ms:item[2] as int, at:at));
+        service.record((code:item[1] as int, ms:item[2] as int, at:at), sampledLimit:item.length>4 ? item[4] as int : 1500);
       }
       setState(() {});
       await save();
@@ -46,7 +47,8 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     try {
       final ok = await channel.invokeMethod<bool>('schedule', {
         'urls': background ? services.map((s) => s.url.toString()).toList() : <String>[],
-        'alerts': alerts,
+        'alerts': alerts, 'criticalOnly':criticalOnly,
+        'limits':{if(background) for(final s in services) s.url.toString():s.limit},
       });
       if (ok != true) throw StateError('unavailable');
       await prefs?.setBool('background',background);
@@ -60,6 +62,49 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
 
   SharedPreferences? prefs;
   int page = 0;
+  bool welcome = false;
+  int interval = 30;
+  bool criticalOnly = false;
+
+  Widget guide() => Card(child: Padding(padding:const EdgeInsets.all(20),child:Column(
+    crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Icon(Icons.radar,size:48,color:Colors.tealAccent),
+      const SizedBox(height:12),
+      Text('Your first check',style:Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height:10),
+      const Text('1. Add a read-only HTTPS health URL you control. Adding it runs a check on every listed service.'),
+      const SizedBox(height:10),
+      const Text('2. Expand a service to set its latency limit. Open Device to see local health readings.'),
+      const SizedBox(height:10),
+      const Text('3. Settings controls scheduled checks and notifications. Both start off. Reports can be saved offline.'),
+      const SizedBox(height:14),
+      FilledButton(onPressed:() async {
+        setState(()=>welcome=false);
+        await prefs?.setBool('intro7',true);
+      },child:const Text('Get started')),
+    ])));
+
+  Future<void> editLimit(Service service) async {
+    int next = service.limit;
+    final selected = await showDialog<int>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(ctx,update)=>AlertDialog(
+        title:const Text('Latency limit'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          Text('$next ms',style:Theme.of(context).textTheme.headlineMedium),
+          Slider(min:250,max:7500,divisions:29,value:next.toDouble(),
+            onChanged:(v)=>update(()=>next=v.round())),
+          const Text('Applies to new checks. Previous outcomes keep their original thresholds.'),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,next),child:const Text('Save limit')),
+        ],
+      )));
+    if(selected==null || !mounted) return;
+    setState(()=>service.limit=selected);
+    await save();
+    if(background) await syncJob();
+  }
 
   @override
   void initState() {
@@ -75,6 +120,8 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   Future<void> restore() async {
     try {
       prefs = await SharedPreferences.getInstance();
+      interval = prefs!.getInt('interval') ?? 30;
+      criticalOnly = prefs!.getBool('criticalOnly') ?? false;
       background = prefs!.getBool('background') ?? false;
       alerts = prefs!.getBool('alerts') ?? false;
       final history = prefs!.getStringList('history4');
@@ -87,6 +134,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           services.add(Service(endpoint(url)));
         }
       }
+      welcome = services.isEmpty && prefs!.getBool('intro7') != true;
       await collect();
     } catch (_) {
       notify('Could not restore all services.');
@@ -108,7 +156,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   void schedule() {
     timer?.cancel();
     if (live && active) {
-      timer = Timer.periodic(const Duration(seconds: 30), (_) => check());
+      timer = Timer.periodic(Duration(seconds: interval), (_) => check());
     }
   }
 
@@ -134,9 +182,9 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         final row = await measure(s.url);
         if (!mounted || !services.contains(s)) return;
         final message = s.record(row);
-        if (message != null && alerts) {
+        if (message != null && alerts && (!criticalOnly || s.priority==3)) {
           try {
-            await channel.invokeMethod('show', {'host': s.url.host, 'message': message, 'id': s.url.hashCode});
+            await channel.invokeMethod('show', {'host': s.url.host, 'message': s.open ? '${s.severity} • $message' : message, 'id': s.url.hashCode});
           } catch (_) {
             notify('Notification unavailable. See Incidents.');
           }
@@ -201,16 +249,18 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   Widget tile(Service s) {
     final latest = s.rows.firstOrNull;
     final peak = s.rows.fold<int>(1, (a,b) => a > b.ms ? a : b.ms);
-    final color = latest == null ? Colors.grey : s.open ? Colors.orange : Colors.tealAccent;
+    final color = latest == null ? Colors.grey : s.priority==3 ? Colors.redAccent : s.open ? Colors.orange : Colors.tealAccent;
     return Card(key:ValueKey(s.url),child: ExpansionTile(
       leading: Icon(s.open ? Icons.warning_amber : Icons.sensors, color: color),
       title: Text(s.url.authority, overflow: TextOverflow.ellipsis),
       subtitle: Text(latest == null ? 'Not checked' :
-        '${s.open ? "Incident open" : "Last check OK"} • ${latest.code == 0 ? "Unreachable" : "HTTP ${latest.code}"}\n${latest.ms} ms • ${latest.at.toString().split(".").first}'),
+        '${s.open ? s.severity : "Last check OK"} • ${latest.code == 0 ? "Unreachable" : "HTTP ${latest.code}"}\n${latest.ms} ms • ${latest.at.toString().split(".").first}'),
       childrenPadding: const EdgeInsets.fromLTRB(18,0,18,12),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(s.url.path.isEmpty ? '/' : s.url.path),
+        OutlinedButton.icon(onPressed:()=>editLimit(s),icon:const Icon(Icons.timer_outlined),
+          label:Text('Latency limit • ${s.limit} ms')),
         const SizedBox(height: 12),
         Text('Investigation', style: Theme.of(context).textTheme.titleMedium),
         Text(s.investigation),
@@ -221,10 +271,10 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         if (latest != null) ...[
           const SizedBox(height: 12),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (final r in s.rows.reversed) Expanded(child: Padding(
+            for (final (index,r) in s.rows.reversed.indexed) Expanded(child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 1),
               child: Container(height: 4 + 48*r.ms/peak,
-                color: r.code < 200 || r.code >= 400 || r.ms >= 1500 ? Colors.orange : Colors.tealAccent)))
+                color: s.outcomes[s.outcomes.length-s.rows.length+index] ? Colors.orange : Colors.tealAccent)))
           ]),
           Text('Last ${s.rows.length} checks • Peak ${peak} ms'),
           for (final r in s.rows.take(5)) Text('${r.at.toString().split(".").first}   ${r.code == 0 ? "Failed" : r.code}   ${r.ms} ms'),
@@ -243,23 +293,29 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final checks = services.expand((s) => s.rows).toList();
-    final pass = checks.isEmpty ? null : 1-checks.where(breach).length/checks.length;
+    final failures = services.fold<int>(0,(sum,s)=>sum+s.breaches);
+    final pass = checks.isEmpty ? null : 1-failures/checks.length;
+    final ordered = services.toList()..sort((a,b)=>b.priority.compareTo(a.priority));
     final count = services.where((s) => s.open).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('FailureMind'), leading: const Icon(Icons.monitor_heart_outlined)),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
-        Text(['Services','Incidents','Connections','Reports'][page], style: Theme.of(context).textTheme.headlineLarge),
+      appBar: AppBar(title: const Text('FailureMind',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:-0.6)),
+        leading: const Icon(Icons.monitor_heart_outlined,color:Colors.tealAccent),
+        actions:[IconButton(tooltip:'Quick start',icon:const Icon(Icons.help_outline),
+          onPressed:()=>setState((){page=0;welcome=true;}))]),
+      body: SafeArea(child: ListView(key:ValueKey(page),padding: const EdgeInsets.all(18), children: [
+        Text(['Services','Incidents','Settings','Reports','Device health'][page], style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 16),
         if (!ready || busy) const LinearProgressIndicator(),
         if (page == 0) ...[
-          if (services.isEmpty && ready) const Card(child: Padding(padding: EdgeInsets.all(22),
+          if(welcome) guide(),
+          if (services.isEmpty && ready && !welcome) const Card(child: Padding(padding: EdgeInsets.all(22),
             child: Text('Check an HTTPS service directly from your phone. Add a health URL to measure response time and track outages.'))),
           if (services.isNotEmpty) ...[
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-                border: Border.all(color:const Color(0xff26555a)),
-                gradient: const LinearGradient(colors:[Color(0xff103938), Color(0xff13273c)])),
+                border: Border.all(color:const Color(0xff386267)),
+                gradient: const LinearGradient(colors:[Color(0xff0c4745), Color(0xff162748)])),
               child: Row(children:[
                 SizedBox.square(dimension:84, child:Stack(alignment:Alignment.center,children:[
                   Positioned.fill(child:CircularProgressIndicator(value:pass ?? 0,
@@ -274,14 +330,13 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
                   const Text('CHECK PASS RATE',style:TextStyle(color:Colors.tealAccent,fontSize:11,letterSpacing:1.5)),
                   Text('${checks.length} samples • ${services.length} services'),
                   const SizedBox(height:8),
-                  Text('$count open incidents',style:Theme.of(context).textTheme.titleMedium),
+                  Text('${ordered.where((s)=>s.priority==3).length} critical • $count open',style:Theme.of(context).textTheme.titleMedium),
                   Text(background ? 'Background enabled' : 'Foreground only'),
                 ])),
               ])),
-            SwitchListTile(title: const Text('Live checks'), subtitle: const Text('Every 30 seconds while open'),
+            SwitchListTile(title: const Text('Live checks'), subtitle: Text('Every $interval seconds while open'),
               value: live, onChanged: (v) { setState(() => live = v); schedule(); if (v) check(); }),
-            for (final s in services.where((s) => s.open)) tile(s),
-            for (final s in services.where((s) => !s.open)) tile(s),
+            for (final s in ordered) tile(s),
             OutlinedButton.icon(onPressed: busy ? null : check, icon: const Icon(Icons.refresh), label: const Text('Check all')),
           ],
           if (services.length < 8) FilledButton.icon(onPressed: ready && !busy ? () => configure() : null,
@@ -290,11 +345,18 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           const Text('Direct HTTPS • No USB required. History saved on this device.'),
         ],
         if (page == 1) ...[
-          const Text('A failed connection, HTTP 4xx/5xx or latency ≥1.5 seconds opens an incident. Two healthy checks close it.'),
+          const Text('A failed connection, HTTP 4xx/5xx or latency at or above the service limit opens an incident. Two healthy checks close it.'),
           if (services.every((s) => s.events.isEmpty)) const ListTile(title: Text('No recorded incidents')),
-          for (final s in services) for (final event in s.events)
-            Card(child: ListTile(title: Text(s.url.toString()), subtitle: Text(event))),
+          for (final s in ordered) if(s.events.isNotEmpty) ...[
+            const SizedBox(height:16),
+            Text(s.url.toString(),style:Theme.of(context).textTheme.titleMedium),
+            Text('Now • ${s.severity}  /  ${s.limit} ms limit'),
+            for(final event in s.events) Card(child:ListTile(
+              leading:Icon(event.startsWith('Recovered')?Icons.check_circle_outline:Icons.warning_amber,
+                color:event.startsWith('Recovered')?Colors.tealAccent:Colors.amber),title:Text(event))),
+          ],
         ],
+        if(page==4) const DevicePanel(),
         if (page == 3) Reports(services, save: save),
         if (page == 2) ...[
           SwitchListTile(title: const Text('Background checks'),
@@ -311,7 +373,23 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
               await syncJob();
               if (v && !ok) notify('Notifications unavailable. Check Android settings.');
             }),
+          SwitchListTile(title:const Text('Critical alerts only'),
+            subtitle:const Text('Connection failures and server errors. Silences warnings and recoveries.'),
+            value:criticalOnly,onChanged:(v) async {
+              setState(()=>criticalOnly=v);
+              await prefs?.setBool('criticalOnly',v);
+              if(background) await syncJob();
+            }),
+          ListTile(title:const Text('Live check interval'),trailing:DropdownButton<int>(
+            value:interval,items:[for(final n in [15,30,60,120]) DropdownMenuItem(value:n,child:Text('$n sec'))],
+            onChanged:(v) async {
+              if(v==null) return;
+              setState(()=>interval=v);
+              schedule();
+              await prefs?.setInt('interval',v);
+            })),
           const Divider(),
+          Text('Connections',style:Theme.of(context).textTheme.titleLarge),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),
             subtitle: const Text('Sign in with a viewer token'), onTap: () => configure(remote: true)),
           ListTile(leading: const Icon(Icons.usb), title: const Text('USB development'),
@@ -323,8 +401,9 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Services'),
           NavigationDestination(icon: Icon(Icons.warning_amber), label: 'Incidents'),
-          NavigationDestination(icon: Icon(Icons.tune), label: 'Connections'),
+          NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
           NavigationDestination(icon: Icon(Icons.insights), label: 'Reports'),
+          NavigationDestination(icon:Icon(Icons.phone_android), label:'Device'),
         ]),
     );
   }

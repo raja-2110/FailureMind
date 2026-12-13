@@ -24,9 +24,9 @@ void main() {
     expect(find.textContaining('Use HTTPS without'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Connections'));
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Device alerts'), findsOneWidget);
-    expect(find.text('HTTPS server'), findsOneWidget);
+    expect(find.text('Critical alerts only'), findsOneWidget);
   });
 }
