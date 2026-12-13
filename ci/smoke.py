@@ -21,6 +21,8 @@ def find(label):
             continue
         for node in root.iter("node"):
             text=node.get("content-desc","")+" "+node.get("text","")
+            if label == "Device" and not text.strip().startswith("Device"):
+                continue
             if label in text:
                 return node
     capture("failure")
