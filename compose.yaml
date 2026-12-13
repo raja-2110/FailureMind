@@ -18,6 +18,10 @@ services:
       FM_VIEW_TOKEN: ${FM_VIEW_TOKEN:-}
       FM_LOCAL_DOCKER: "1"
       FM_OPERATOR: ${FM_OPERATOR:-Operator}
+      FM_REPORT_TOKEN: ${FM_REPORT_TOKEN:-}
+      FM_AI_ENDPOINT: ${FM_AI_ENDPOINT:-}
+      FM_AI_KEY: ${FM_AI_KEY:-}
+      FM_AI_MODEL: ${FM_AI_MODEL:-}
       FM_PUSH_TOPIC: ${FM_PUSH_TOPIC:-}
       FM_PUSH_TOKEN: ${FM_PUSH_TOKEN:-}
     depends_on:

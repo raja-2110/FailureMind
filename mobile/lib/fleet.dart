@@ -1,3 +1,4 @@
+import 'reports.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -201,7 +202,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     final latest = s.rows.firstOrNull;
     final peak = s.rows.fold<int>(1, (a,b) => a > b.ms ? a : b.ms);
     final color = latest == null ? Colors.grey : s.open ? Colors.orange : Colors.tealAccent;
-    return Card(child: ExpansionTile(
+    return Card(key:ValueKey(s.url),child: ExpansionTile(
       leading: Icon(s.open ? Icons.warning_amber : Icons.sensors, color: color),
       title: Text(s.url.authority, overflow: TextOverflow.ellipsis),
       subtitle: Text(latest == null ? 'Not checked' :
@@ -241,11 +242,13 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final checks = services.expand((s) => s.rows).toList();
+    final pass = checks.isEmpty ? null : 1-checks.where(breach).length/checks.length;
     final count = services.where((s) => s.open).length;
     return Scaffold(
       appBar: AppBar(title: const Text('FailureMind'), leading: const Icon(Icons.monitor_heart_outlined)),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(18), children: [
-        Text(['Services','Incidents','Connections'][page], style: Theme.of(context).textTheme.headlineLarge),
+        Text(['Services','Incidents','Connections','Reports'][page], style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 16),
         if (!ready || busy) const LinearProgressIndicator(),
         if (page == 0) ...[
@@ -253,22 +256,32 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             child: Text('Check an HTTPS service directly from your phone. Add a health URL to measure response time and track outages.'))),
           if (services.isNotEmpty) ...[
             Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(20),
-                gradient: const LinearGradient(colors:[Color(0xff123b41), Color(0xff192c46)])),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(count == 0 ? 'No open incidents' : '$count open incidents',
-                  style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 8),
-                Text('${services.length} services  •  ${services.where((s) => s.rows.isNotEmpty).length} checked'),
-                const SizedBox(height: 10),
-                Text(background ? 'Background checks enabled' : 'Foreground only'),
-                const SizedBox(height: 8),
-                const Text('Expand a service for evidence and risk.'),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
+                border: Border.all(color:const Color(0xff26555a)),
+                gradient: const LinearGradient(colors:[Color(0xff103938), Color(0xff13273c)])),
+              child: Row(children:[
+                SizedBox.square(dimension:84, child:Stack(alignment:Alignment.center,children:[
+                  Positioned.fill(child:CircularProgressIndicator(value:pass ?? 0,
+                    strokeCap:StrokeCap.round,strokeWidth:7,
+                    backgroundColor: const Color(0xff324858),
+                    color:count>0?Colors.amber:Colors.tealAccent)),
+                  Text(pass==null?'—':'${(100*pass).toStringAsFixed(1)}%',
+                    style:const TextStyle(fontWeight:FontWeight.w700,fontSize:17)),
+                ])),
+                const SizedBox(width:20),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  const Text('CHECK PASS RATE',style:TextStyle(color:Colors.tealAccent,fontSize:11,letterSpacing:1.5)),
+                  Text('${checks.length} samples • ${services.length} services'),
+                  const SizedBox(height:8),
+                  Text('$count open incidents',style:Theme.of(context).textTheme.titleMedium),
+                  Text(background ? 'Background enabled' : 'Foreground only'),
+                ])),
               ])),
             SwitchListTile(title: const Text('Live checks'), subtitle: const Text('Every 30 seconds while open'),
               value: live, onChanged: (v) { setState(() => live = v); schedule(); if (v) check(); }),
-            for (final s in services) tile(s),
+            for (final s in services.where((s) => s.open)) tile(s),
+            for (final s in services.where((s) => !s.open)) tile(s),
             OutlinedButton.icon(onPressed: busy ? null : check, icon: const Icon(Icons.refresh), label: const Text('Check all')),
           ],
           if (services.length < 8) FilledButton.icon(onPressed: ready && !busy ? () => configure() : null,
@@ -282,6 +295,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           for (final s in services) for (final event in s.events)
             Card(child: ListTile(title: Text(s.url.toString()), subtitle: Text(event))),
         ],
+        if (page == 3) Reports(services),
         if (page == 2) ...[
           SwitchListTile(title: const Text('Background checks'),
             subtitle: const Text('All saved services • Android schedules about every 15 minutes or later. Uses network and battery.'),
@@ -305,11 +319,12 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           const Text('Opening a server pauses direct live checks. Return to Services to restart them.'),
         ],
       ])),
-      bottomNavigationBar: NavigationBar(selectedIndex: page, onDestinationSelected: (v) => setState(() => page = v),
+      bottomNavigationBar: NavigationBar(labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize:11)),selectedIndex: page, onDestinationSelected: (v) => setState(() => page = v),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Services'),
           NavigationDestination(icon: Icon(Icons.warning_amber), label: 'Incidents'),
           NavigationDestination(icon: Icon(Icons.tune), label: 'Connections'),
+          NavigationDestination(icon: Icon(Icons.insights), label: 'Reports'),
         ]),
     );
   }

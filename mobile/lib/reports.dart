@@ -1,0 +1,167 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'monitor.dart';
+
+bool breach(Result r) => r.code < 200 || r.code >= 400 || r.ms >= 1500;
+
+extension Reliability on Service {
+  Map<String,dynamic> get summary {
+    final values = rows.where((r) => r.code > 0).map((r) => r.ms).toList()..sort();
+    return {'checks':rows.length, 'breaches':rows.where(breach).length,
+      'p95':values.isEmpty ? null : values[(values.length*.95).ceil()-1],
+      'last':rows.first.code,'active':open};
+  }
+
+  String get drift {
+    final ok = rows.where((r) => r.code >= 200 && r.code < 400).map((r) => r.ms).toList();
+    if (ok.length < 8) return 'Need eight HTTP successes to assess drift.';
+    final prior = ok.skip(3).toList()..sort();
+    final median = prior[prior.length~/2];
+    final deviations = prior.map((x) => (x-median).abs()).toList()..sort();
+    final mad = deviations[deviations.length~/2];
+    final boundary = median + (mad*4).clamp(150, double.infinity);
+    return ok.take(3).every((v) => v > boundary)
+      ? 'Sustained slowdown • last three successes above ${boundary.round()} ms. Earlier median $median ms.'
+      : 'No sustained slowdown • earlier median $median ms.';
+  }
+}
+
+String describe(Map m) {
+  final n = m['checks'] as int;
+  final failed = m['breaches'] as int;
+  return '${(100*(n-failed)/n).toStringAsFixed(1)}% passed • $failed of $n breached\n'
+    'P95 ${m["p95"] == null ? "unavailable" : "${m["p95"]} ms"} • ${m["active"] ? "Incident open" : "No open incident"}';
+}
+
+class Reports extends StatefulWidget {
+  final List<Service> services;
+  const Reports(this.services,{super.key});
+  @override
+  State<Reports> createState() => _ReportsState();
+}
+
+class _ReportsState extends State<Reports> {
+  bool working = false;
+  String result = '';
+  String local = '';
+  List<Service> get measured => widget.services.where((s) => s.rows.isNotEmpty).toList();
+  List<Map<String,dynamic>> get summaries => measured.map((s) => s.summary).toList();
+
+  Future<void> exchange(String mode) async {
+    final report = summaries;
+    String server = '', token = '';
+    final read = mode == 'Read';
+    final ai = mode == 'Ask AI';
+    final accepted = await showDialog<bool>(context: context,builder:(ctx)=>AlertDialog(
+      title: Text(mode),
+      content: SingleChildScrollView(child: Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(read ? 'Read the latest shared summary. Local history stays unchanged.'
+          : ai ? 'Send numbered summaries to your server and its AI provider. Provider charges may apply.'
+          : 'Replace the shared server report with these numbered summaries.'),
+        if (!read) ExpansionTile(title:const Text('Review payload'),children:[SelectableText(jsonEncode(report))]),
+        TextField(decoration:const InputDecoration(labelText:'Trusted HTTPS origin'),onChanged:(v)=>server=v),
+        TextField(obscureText:true,autocorrect:false,enableSuggestions:false,
+          decoration:const InputDecoration(labelText:'Report token'),onChanged:(v)=>token=v.trim()),
+      ])),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(mode)),
+      ],
+    ));
+    if (!mounted || accepted != true) return;
+    setState(() {working=true; result='';});
+    final client = HttpClient();
+    Future<String> request() async {
+      final uri = endpoint(server);
+      if (token.length < 32 || (uri.path.isNotEmpty && uri.path!='/')) throw const FormatException();
+      final req = await client.openUrl(read?'GET':ai?'POST':'PUT',
+        uri.replace(path:ai?'/api/v1/investigate':'/api/v1/report'));
+      req.followRedirects=false;
+      req.headers.set('Authorization','Bearer $token');
+      if (!read) {
+        req.headers.contentType=ContentType.json;
+        req.write(jsonEncode({'services':report}));
+      }
+      final response=await req.close();
+      if (response.statusCode!=200) {
+        return switch(response.statusCode) {
+          401 => 'Report access denied. Verify the report token.',
+          404 => 'No report or endpoint found.',
+          503 => 'AI provider disabled. Use local investigation.',
+          _ => 'Server returned HTTP ${response.statusCode}.',
+        };
+      }
+      final data=jsonDecode(await utf8.decoder.bind(response).join());
+      if (ai) return 'AI hypothesis • verify against logs\n${data["answer"]}';
+      if (!read) return 'Shared snapshot updated at ${data["updated"]}';
+      final items=data['services'] as List;
+      return 'Server snapshot • ${data["updated"]}\n'+
+        [for(int i=0;i<items.length;i++) 'Service ${i+1}\n${describe(items[i])}'].join('\n\n');
+    }
+    try {
+      result=await request().timeout(const Duration(seconds:18));
+    } on FormatException {
+      result='Check the HTTPS origin, token and server response.';
+    } catch (_) {
+      result='Connection failed. Check the server and retry.';
+    } finally {
+      client.close(force:true);
+      if(mounted) setState(() => working=false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list=measured;
+    final data=summaries;
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Text('Up to 20 checks per service. Pass rate measures sampled checks, not elapsed uptime. P95 excludes connections without a response.'),
+      if(list.isEmpty) const Padding(padding:EdgeInsets.symmetric(vertical:20),child:Text('Run a service check to start a report.')),
+      for(int i=0;i<list.length;i++) Card(child:Padding(padding:const EdgeInsets.all(16),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('${i+1}  /  ${list[i].url.host}',style:Theme.of(context).textTheme.titleMedium),
+          Text(list[i].url.path),
+          const SizedBox(height:10),
+          LinearProgressIndicator(value:1-list[i].rows.where(breach).length/list[i].rows.length,
+            color:Colors.tealAccent,backgroundColor:Colors.orange),
+          const SizedBox(height:8),
+          Text(describe(data[i])),
+          Text('Latest • ${list[i].rows.first.at.toString().split(".").first}'),
+          Text(list[i].drift),
+          TextButton.icon(icon:const Icon(Icons.search),label:const Text('Investigate'),
+            onPressed:()=>showModalBottomSheet<void>(context:context,isScrollControlled:true,
+              builder:(ctx)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(24),
+                child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+                  Text('Local investigation',style:Theme.of(ctx).textTheme.headlineSmall),
+                  Text(list[i].url.toString()),
+                  const Divider(),
+                  Text(list[i].investigation),
+                  Text(list[i].drift),
+                  const Divider(),
+                  Text(forecast(list[i].outcomes)),
+                  const SizedBox(height:14),
+                  for(final r in list[i].rows.take(5)) Text('${r.at.toString().split(".").first}  •  ${r.code==0?"Failed":"HTTP ${r.code}"}  •  ${r.ms} ms'),
+                ])))),
+          ),
+        ]))),
+      if(list.isNotEmpty) OutlinedButton.icon(icon:const Icon(Icons.copy),label:const Text('Copy numbered report'),
+        onPressed:()async{
+          final report=[for(int i=0;i<data.length;i++) 'Service ${i+1}\n${describe(data[i])}'].join('\n\n');
+          await Clipboard.setData(ClipboardData(text:report));
+          if(mounted) setState(()=>local='Numbered report copied');
+        }),
+      if(local.isNotEmpty) Text(local),
+      const Divider(height:32),
+      Text('Optional server',style:Theme.of(context).textTheme.titleMedium),
+      const Text('Only check summaries are sent. Names, URLs and individual observations remain local.'),
+      Wrap(spacing:6,children:[
+        for(final mode in ['Publish','Read','Ask AI']) TextButton(
+          onPressed:working || (mode!='Read' && list.isEmpty) ? null : ()=>exchange(mode),child:Text(mode)),
+      ]),
+      if(working) const LinearProgressIndicator(),
+      if(result.isNotEmpty) SelectableText(result),
+    ]);
+  }
+}

@@ -1,4 +1,21 @@
-# FailureMind 0.4 • Android developer preview
+# FailureMind 0.5 • Android developer preview
+
+## Version 0.5
+
+Services puts open incidents first. The ring uses the last 20 observations per service, weighted by number of samples. Reports shows per-service pass rates and nearest-rank P95 response time, excluding transport failures from latency. These are observed samples, not a time-based SLA. The drift detector flags three recent successful HTTP responses above the earlier median by more than four median absolute deviations or 150 ms, whichever is larger. It needs eight successes.
+
+Choose Investigate for local guidance with recent observations. Copy numbered report omits hosts and paths. These features require no account or paid service.
+
+### Optional report sharing and AI
+
+- Run the updated backend behind a trusted HTTPS proxy with request limits. Set a separate random FM_REPORT_TOKEN of at least 32 characters in the server secret manager. Limit access to trusted operators. Anyone with this token can read and replace the single shared report and request AI when enabled. Apply rate and cost limits before enabling AI.
+- In Reports, Publish replaces the shared summary. Read displays it without importing endpoints. Ordering follows the measured services on the publishing phone and can change. This is manual snapshot sharing. Only the latest report is retained. Removing a local service does not erase the shared snapshot.
+- Ask AI sends the displayed numeric summaries and incident flags through your server to an optional chat completions provider. Configure FM_AI_ENDPOINT with the full HTTPS chat completions URL, FM_AI_MODEL and FM_AI_KEY on the server only. A request can incur provider charges. No model runs by default. Check the suggested hypothesis against real logs before acting.
+- The mobile report sends no service names, raw URLs, individual timestamps or viewer tokens. Review the payload in the dialog. Keep credentials out of source control.
+
+### Build verification
+
+The Actions artifact includes app-debug.apk and SHA256SUMS. Compare Get-FileHash .\\app-debug.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
 
 ## Version 0.4
 

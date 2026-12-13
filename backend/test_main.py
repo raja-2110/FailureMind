@@ -88,3 +88,41 @@ class Tests(unittest.TestCase):
             main.push_transition("Test")
             host.assert_called_once_with("example.org", 443, timeout=4)
             self.assertEqual(host.return_value.request.call_args.args[:3], ("POST","/topic",b"Test"))
+
+    def test_reports(self):
+        import secrets
+        token = secrets.token_hex(32)
+        headers = {"Authorization":"Bearer " + token}
+        path = "/api/v1/report"
+        data = {"services":[dict(checks=3, breaches=1, last=503, active=True, p95=108)]}
+        with patch.dict(os.environ, FM_REPORT_TOKEN=token):
+            self.assertEqual(client.get(path).status_code,401)
+            self.assertEqual(client.put(path,json=data).status_code,401)
+            self.assertEqual(client.get(path,headers=headers).status_code,404)
+            for i in [1,2]:
+                data["services"][0]["breaches"] = i
+                self.assertEqual(client.put(path,json=data,headers=headers).status_code,200)
+                self.assertEqual(client.get(path,headers=headers).json()["services"],data["services"])
+            data["services"][0]["breaches"] = 4
+            self.assertEqual(client.put(path,json=data,headers=headers).status_code,422)
+            data["services"][0]["url"] = "https://example.org"
+            self.assertEqual(client.put(path,json=data,headers=headers).status_code,422)
+
+    def test_assistant(self):
+        import secrets
+        token = secrets.token_hex(32)
+        data = {"services":[dict(checks=1, breaches=1, last=0, active=True, p95=None)]}
+        path = "/api/v1/investigate"
+        headers = {"Authorization":"Bearer "+token}
+        with patch.dict(os.environ, FM_REPORT_TOKEN=token, FM_AI_ENDPOINT="", FM_AI_MODEL="test",
+                        FM_AI_KEY=secrets.token_hex(32)), patch("http.client.HTTPSConnection") as host:
+            self.assertEqual(client.post(path,json=data,headers=headers).status_code,503)
+            host.assert_not_called()
+            os.environ["FM_AI_ENDPOINT"]="https://model.example/test"
+            response = host.return_value.getresponse.return_value
+            response.status=200
+            response.read.return_value=b'{"choices":[{"message":{"content":"Check DNS"}}]}'
+            self.assertEqual(client.post(path,json=data,headers=headers).json()["answer"],"Check DNS")
+            self.assertNotIn(token.encode(),host.return_value.request.call_args.args[2])
+            response.status=500
+            self.assertEqual(client.post(path,json=data,headers=headers).status_code,502)

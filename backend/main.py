@@ -5,7 +5,7 @@ from time import perf_counter
 from fastapi import FastAPI, HTTPException, Header, Request, BackgroundTasks
 from hmac import compare_digest
 
-app = FastAPI(title="FailureMind", version="0.4.0")
+app = FastAPI(title="FailureMind", version="0.5.0")
 
 
 def connect():
@@ -130,3 +130,93 @@ def push_transition(message):
             connection.close()
     except Exception:
         log.warning("Push delivery unavailable")
+
+
+class Summary(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    checks: int = Field(ge=1, le=20)
+    breaches: int = Field(ge=0, le=20)
+    p95: int | None = Field(ge=0, le=86400000)
+    last: int = Field(ge=0, le=599)
+    active: bool
+
+
+class Report(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    services: list[Summary] = Field(min_length=1, max_length=8)
+
+
+def authorize_report(auth, report=None):
+    key = os.getenv("FM_REPORT_TOKEN", "")
+    if len(key) < 32 or not compare_digest(auth.encode(), f"Bearer {key}".encode()):
+        raise HTTPException(401, "Report access denied")
+    if report and any(s.breaches > s.checks or 0 < s.last < 100 for s in report.services):
+        raise HTTPException(422, "Invalid summary counts or status")
+
+
+@app.put("/api/v1/report")
+def publish_report(report: Report, authorization: str = Header(default="")):
+    authorize_report(authorization, report)
+    stamp = datetime.now(timezone.utc).isoformat()
+    db = connect()
+    try:
+        with db:
+            db.execute("CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, stamp TEXT, body TEXT)")
+            args = "%s,%s" if os.getenv("DATABASE_URL") else "?,?"
+            db.execute(f"INSERT INTO reports VALUES (1,{args}) ON CONFLICT(id) DO UPDATE SET stamp=excluded.stamp, body=excluded.body",
+                       (stamp, report.model_dump_json()))
+    finally:
+        db.close()
+    return {"updated": stamp}
+
+
+@app.get("/api/v1/report")
+def read_report(authorization: str = Header(default="")):
+    authorize_report(authorization)
+    db = connect()
+    try:
+        with db:
+            db.execute("CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY, stamp TEXT, body TEXT)")
+            row = db.execute("SELECT stamp,body FROM reports WHERE id=1").fetchone()
+    finally:
+        db.close()
+    if not row:
+        raise HTTPException(404, "No report")
+    return {"updated":row[0], **Report.model_validate_json(row[1]).model_dump()}
+
+
+@app.post("/api/v1/investigate")
+def investigate(report: Report, authorization: str = Header(default="")):
+    import http.client
+    import json
+    from urllib.parse import urlsplit
+    authorize_report(authorization, report)
+    url = urlsplit(os.getenv("FM_AI_ENDPOINT", ""))
+    key = os.getenv("FM_AI_KEY", "")
+    model = os.getenv("FM_AI_MODEL", "")
+    if not (url.scheme == "https" and url.hostname and url.path and not url.username
+            and not url.query and not url.fragment and key and model):
+        raise HTTPException(503, "AI provider disabled")
+    prompt = ("Analyze numbered services using only these check summaries. last=0 means transport failure, "
+              "otherwise HTTP status. p95 is response latency in ms excluding transport failures. "
+              "Breach means transport failure, HTTP error or latency >=1500ms. "
+              "Cite a service number and observed measurements, state uncertainty and suggest one safe "
+              "read-only verification per affected service. No commands, links or definitive root causes.")
+    payload = {"model":model, "messages":[{"role":"system","content":prompt},
+               {"role":"user","content":report.model_dump_json()}]}
+    try:
+        conn = http.client.HTTPSConnection(url.hostname, url.port or 443, timeout=12)
+        try:
+            conn.request("POST",url.path,json.dumps(payload).encode(),
+                         {"Content-Type":"application/json","Authorization":f"Bearer {key}"})
+            res = conn.getresponse()
+            if res.status != 200:
+                raise ValueError()
+            answer = json.loads(res.read(65536))["choices"][0]["message"]["content"]
+            if not isinstance(answer,str) or not answer.strip():
+                raise ValueError()
+            return {"answer":answer[:4000]}
+        finally:
+            conn.close()
+    except Exception as exc:
+        raise HTTPException(502,"AI provider unavailable") from exc
