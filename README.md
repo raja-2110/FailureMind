@@ -1,11 +1,19 @@
-# FailureMind 0.7 • Android developer preview
+# FailureMind 0.8 • Android developer preview
+
+## Version 0.8
+
+- Device → Save device history is off by default. When enabled, a snapshot is taken on opening the tab, on manual refresh and every five minutes while that tab is active. Device health does not use the background service scheduler. The phone stores up to 120 local snapshots in app preferences. Clear history removes snapshots. Switching retention off also removes them after confirmation.
+- Trends show up to 24 snapshots in observation order, with equal spacing even across time gaps. Tap Battery, RAM, Storage or CPU. Long-press a bar for the reading. Grey means unavailable. Battery is percentage remaining, RAM and storage are percentage used and CPU covers the app only.
+- Drain uses the first and last battery level of a recent sequence of at least three unplugged observations covering 15 minutes to two hours. It requires at least two percentage points of decline. A rising level, connected power, missing level or gap over 20 minutes breaks the sequence. A linear projection warns if the observed rate would bring the battery to 20% within an hour. Battery rounding, unobserved charging and workload changes can affect estimates. This is not a battery health diagnosis.
+- The bell combines retained service transitions and last-snapshot warnings for battery, storage and low memory. Mark all read stores a local timestamp. This inbox does not read other Android notifications. Device history is excluded from report sharing, AI prompts and exported PDFs.
+- The custom launcher and splash use an Android vector resource. The Android 13 smoke test checks the device tab, persists readings across process restart and opens the notification centre.
 
 ## Version 0.7
 
 - New installations show a short guide. Use the question mark to reopen it. The dashboard sorts connection failures and HTTP 5xx first, followed by warnings, recovering incidents and clear services. A warning that becomes critical generates a new alert. These are rules, not predictions.
 - Expand an endpoint and choose Latency limit (250 to 7500 ms in 250 ms steps). Changes apply to future direct checks. Background results include the limit used at sampling time. The report, chart and prediction history preserve the original decisions. Forecasts may mix different policies until old samples expire. Server demo thresholds are separate.
 - Settings allows 15, 30, 60 or 120 seconds between foreground polls. Background scheduling is separate. Critical alerts only suppresses warnings and recovery notifications. Device alerts and background checks remain opt-in.
-- Device takes a local snapshot when opened or refreshed. CPU measures FailureMind process time divided by elapsed time, with one core at 100%. RAM uses system available memory. Storage measures space available to the app on its data volume. Battery percentage, power connection and battery temperature depend on Android reporting. These readings are not exported, stored or sent to the server.
+- Device takes a local snapshot when opened or refreshed. CPU measures FailureMind process time divided by elapsed time, with one core at 100%. RAM uses system available memory. Storage measures space available to the app on its data volume. Battery percentage, power connection and battery temperature depend on Android reporting. Readings stay on the phone. Version 0.8 adds optional local history.
 - Before distribution, test on the intended phone with notifications granted and denied, battery saver on and off, a scheduled check after reboot, and the same signing key across upgrades. Do not rely on evaluation builds for continuous production alerts.
 
 ## Version 0.6

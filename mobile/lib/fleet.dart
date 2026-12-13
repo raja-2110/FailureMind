@@ -1,3 +1,5 @@
+import 'history.dart';
+import 'inbox.dart';
 import 'device.dart';
 import 'reports.dart';
 import 'dart:convert';
@@ -62,6 +64,17 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
 
   SharedPreferences? prefs;
   int page = 0;
+  DeviceHistory? historyLog;
+  DateTime seen=DateTime.fromMillisecondsSinceEpoch(0);
+
+  Future<void> openInbox() async {
+    final items=notices(services,historyLog);
+    await Navigator.push(context,MaterialPageRoute(builder:(_)=>Inbox(items,seen,(){
+      seen=DateTime.now();
+      prefs?.setInt('lastSeen',seen.millisecondsSinceEpoch);
+    })));
+    if(mounted) setState((){});
+  }
   bool welcome = false;
   int interval = 30;
   bool criticalOnly = false;
@@ -120,6 +133,8 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   Future<void> restore() async {
     try {
       prefs = await SharedPreferences.getInstance();
+      historyLog=DeviceHistory(prefs!);
+      seen=DateTime.fromMillisecondsSinceEpoch(prefs!.getInt('lastSeen')??0);
       interval = prefs!.getInt('interval') ?? 30;
       criticalOnly = prefs!.getBool('criticalOnly') ?? false;
       background = prefs!.getBool('background') ?? false;
@@ -300,7 +315,11 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(title: const Text('FailureMind',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:-0.6)),
         leading: const Icon(Icons.monitor_heart_outlined,color:Colors.tealAccent),
-        actions:[IconButton(tooltip:'Quick start',icon:const Icon(Icons.help_outline),
+        actions:[
+          IconButton(tooltip:'Open notifications',onPressed:ready?openInbox:null,
+            icon:Badge(isLabelVisible:notices(services,historyLog).any((n)=>n.time.isAfter(seen)),
+              child:const Icon(Icons.notifications_outlined))),
+          IconButton(tooltip:'Quick start',icon:const Icon(Icons.help_outline),
           onPressed:()=>setState((){page=0;welcome=true;}))]),
       body: SafeArea(child: ListView(key:ValueKey(page),padding: const EdgeInsets.all(18), children: [
         Text(['Services','Incidents','Settings','Reports','Device health'][page], style: Theme.of(context).textTheme.headlineLarge),
@@ -356,7 +375,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
                 color:event.startsWith('Recovered')?Colors.tealAccent:Colors.amber),title:Text(event))),
           ],
         ],
-        if(page==4) const DevicePanel(),
+        if(page==4 && ready) DevicePanel(history:historyLog),
         if (page == 3) Reports(services, save: save),
         if (page == 2) ...[
           SwitchListTile(title: const Text('Background checks'),

@@ -1,13 +1,54 @@
+import 'dart:async';
+import 'history.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class DevicePanel extends StatefulWidget {
-  const DevicePanel({super.key});
+  final DeviceHistory? history;
+  const DevicePanel({super.key,this.history});
   @override
   State<DevicePanel> createState()=>_DevicePanelState();
 }
 
-class _DevicePanelState extends State<DevicePanel> {
+class _DevicePanelState extends State<DevicePanel> with WidgetsBindingObserver {
+  Timer? timer;
+  bool active=true;
+  void schedule(){
+    timer?.cancel();
+    if(active && widget.history?.enabled==true){
+      timer=Timer.periodic(const Duration(minutes:5),(_)=>refresh());
+    }
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state){
+    active=state==AppLifecycleState.resumed;
+    schedule();
+  }
+  @override
+  void dispose(){
+    timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+  Future<void> change(bool? value) async {
+    final history=widget.history!;
+    try{
+      if(value==null || !value){
+        final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('Clear device snapshots?'),
+          content:const Text('This permanently removes saved device readings from this phone.'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Clear'))]));
+        if(yes!=true || !mounted) return;
+      }
+      if(value==null){await history.clear();}
+      else {await history.toggle(value);}
+      if(!mounted) return;
+      schedule();
+      if(value==true && !loading) await refresh();
+    }catch(_){error='Could not change local history. Check storage.';}
+    if(mounted) setState((){});
+  }
   Map<String,dynamic>? data;
   String? error;
   bool loading=false;
@@ -15,6 +56,8 @@ class _DevicePanelState extends State<DevicePanel> {
   @override
   void initState(){
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    schedule();
     refresh();
   }
 
@@ -27,6 +70,10 @@ class _DevicePanelState extends State<DevicePanel> {
       if(values==null) throw StateError('Missing readings');
       data=values;
       sampled=DateTime.now();
+      if(mounted && widget.history?.enabled==true){
+        try{await widget.history!.append(summarize(values,sampled!));}
+        catch(_){error='Could not save snapshot.';}
+      }
     } catch(_){
       error='Unable to read device health. Try again.';
     } finally {
@@ -65,6 +112,14 @@ class _DevicePanelState extends State<DevicePanel> {
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       const Text('Local snapshot • Device readings stay on this phone.'),
       const SizedBox(height:12),
+      if(widget.history!=null) SwitchListTile(contentPadding:EdgeInsets.zero,
+        title:const Text('Save device history'),value:widget.history!.enabled,
+        subtitle:const Text('Every 5 minutes while this tab is open. Turning off clears saved snapshots.'),
+        onChanged:loading?null:(v)=>change(v)),
+      if(widget.history?.enabled==true) ...[
+        HistoryChart(widget.history!.rows),
+        if(widget.history!.rows.isNotEmpty) TextButton(onPressed:loading?null:()=>change(null),child:const Text('Clear history')),
+      ],
       if(loading) const LinearProgressIndicator(),
       if(error!=null) Text(error!),
       if(d!=null) ...[

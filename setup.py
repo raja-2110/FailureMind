@@ -37,3 +37,36 @@ if "MonitorJob" not in text:
         android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
     </application>''')
     manifest.write_text(text, encoding="utf8")
+
+# Original pulse mark, generated for both day and night Android themes.
+res = android / "app/src/main/res"
+def write_resource(folder, name, xml):
+    directory = res / folder
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / name).write_text(xml, encoding="utf8")
+
+mark = """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+ android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+ <path android:fillColor="#0B1927" android:pathData="M0,0H108V108H0Z"/>
+ <path android:fillColor="#00000000" android:strokeColor="#5DE7C9" android:strokeWidth="6"
+ android:strokeLineCap="round" android:strokeLineJoin="round"
+ android:pathData="M35,73V34H72 M35,53H46L52,43L59,66L65,53H74"/>
+ <path android:fillColor="#A5B4FC" android:pathData="M71,68h7v7h-7Z"/>
+</vector>"""
+write_resource("drawable","fm_mark.xml",mark)
+write_resource("drawable","fm_launch.xml",'''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+ <item android:drawable="@color/fm_night"/>
+ <item android:width="144dp" android:height="144dp" android:gravity="center" android:drawable="@drawable/fm_mark"/>
+</layer-list>''')
+write_resource("values","fm_colors.xml",'<resources><color name="fm_night">#0B1927</color></resources>')
+for folder in ("values","values-night"):
+    styles = res / folder / "styles.xml"
+    if styles.exists():
+        styles.write_text(styles.read_text(encoding="utf8").replace("@drawable/launch_background","@drawable/fm_launch"), encoding="utf8")
+    write_resource(folder+"-v31","fm_splash.xml",'''<resources>
+ <style name="LaunchTheme" parent="@android:style/Theme.Material.NoActionBar">
+ <item name="android:windowSplashScreenBackground">@color/fm_night</item>
+ <item name="android:windowSplashScreenAnimatedIcon">@drawable/fm_mark</item>
+ <item name="android:windowBackground">@drawable/fm_launch</item>
+ </style></resources>''')
+manifest.write_text(manifest.read_text(encoding="utf8").replace("@mipmap/ic_launcher","@drawable/fm_mark").replace('android:label="failuremind"','android:label="FailureMind"'), encoding="utf8")
