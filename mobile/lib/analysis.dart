@@ -30,7 +30,8 @@ String advice(Service s,List<Service> fleet) {
   if(impacted.isNotEmpty) {
     return 'Check upstream incidents first: ${impacted.map((x)=>x.url.authority).join(", ")}. Compare timestamps before attributing cause.';
   }
-  if(s.rows.isEmpty || s.open) return s.investigation;
+  if(s.rows.isEmpty) return 'Run a check to establish a baseline.';
+  if(s.open) return 'Review the open incident before scheduling changes. Confirm recovery with two healthy checks.';
   if(s.signal!=null) return 'Compare recent response times against normal traffic before scaling.';
   if(s.outcomes.reversed.take(10).where((v)=>v).length>=3) {
     return 'Recurring breaches in the last ten checks. Review deploy times and capacity before the next traffic peak.';
