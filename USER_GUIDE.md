@@ -1,0 +1,36 @@
+# FailureMind 1.0 RC1 | Android guide
+
+## Install
+
+Download the ARM64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-arm64-evaluation.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
+
+This evaluation APK uses temporary signing. Android may reject an update from a different signing key. Before removing an old installation, export any needed reports. Uninstalling erases app data and reports cannot restore monitoring history. A physical phone upgrade has not been verified.
+
+## First five minutes
+
+1. Open Device for a snapshot of battery, RAM, storage and FailureMind CPU usage. View insights shows Android network status and local recommendations. No computer or login is required.
+2. Choose Save device history only if you want local trends. The device tab samples every five minutes while open. Leaving the tab stops periodic device sampling. A personal baseline needs 13 snapshots at least a minute apart.
+3. In Services, add a read-only HTTPS endpoint you operate. The URL must not contain credentials, queries or fragments. Adding checks just that endpoint. Check all refreshes every service.
+4. Expand a service to set its response threshold. Pin it to prioritize it within its severity group. Two consecutive healthy samples close an incident. Orange marks a breached check. Try another network if several services fail together.
+5. Open Reports to investigate local evidence, map dependencies or save a PDF. Service numbers follow report order. A sampled pass rate is not time-based uptime.
+
+## Control network traffic
+
+- Live checks run in the foreground. Select Settings → Reduce network use for two-minute intervals. Manual checks remain available.
+- Background checks use Android scheduling independently, normally at least 15 minutes apart. Battery saver and manufacturer restrictions can delay them. Disable them in Settings when no longer needed.
+- Device alerts are optional. Hostnames may appear on the lock screen. Critical alerts only suppresses warning and recovery messages. Use the bell to view recent events.
+
+## Privacy and deletion
+
+Services, paths, pins, preferences and observations stay in Android app storage. Keep secrets out of health paths. Device readings are excluded from reports. Remove service clears local records and dependency links. Turning off device history removes local device readings. Clear chat drops the in-memory exchange. PDFs, copied text and server snapshots require separate cleanup.
+
+## Optional integrations
+
+Use your own trusted HTTPS server. Viewer access, telemetry ingestion and report access use separate credentials. Never enter an ingestion or provider key in the app. Publish replaces the shared summary. Ask AI sends the numbered summaries and up to four questions to your server and configured provider. Review the payload before sending. AI may incur fees and suggestions need verification. Server setup and limitations are in README.md.
+
+## Troubleshooting
+
+- No readings after waking the phone? Refresh Device. Check the last sample timestamp.
+- No battery estimate? Collect three unplugged samples spanning at least 15 minutes with a decline of two percentage points.
+- No risk estimate? The service model needs 60 checks and must pass its local comparison. A withheld estimate does not imply zero risk.
+- Access denied? Check the selected HTTPS origin and token role. USB mode is only in the debug build.

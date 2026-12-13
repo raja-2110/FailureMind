@@ -2,6 +2,8 @@ import 'history.dart';
 import 'inbox.dart';
 import 'device.dart';
 import 'reports.dart';
+import 'guide.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -11,7 +13,8 @@ import 'monitor.dart';
 
 class Fleet extends StatefulWidget {
   final Widget Function(String, String) dashboard;
-  const Fleet(this.dashboard, {super.key});
+  final Future<Result> Function(Uri) probe;
+  const Fleet(this.dashboard, {super.key,this.probe=measure});
   @override
   State<Fleet> createState() => _FleetState();
 }
@@ -85,6 +88,8 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   bool welcome = false;
   int interval = 30;
   bool criticalOnly = false;
+  bool conserve = false;
+  int get effectiveInterval => conserve && interval<120 ? 120 : interval;
 
   Widget guide() => Card(child: Padding(padding:const EdgeInsets.all(20),child:Column(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -92,7 +97,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
       const SizedBox(height:12),
       Text('Your first check',style:Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height:10),
-      const Text('1. Add a read-only HTTPS health URL you control. Adding it runs a check on every listed service.'),
+      const Text('1. Add a read-only HTTPS health URL you control. Adding it checks only that endpoint.'),
       const SizedBox(height:10),
       const Text('2. Expand a service to set its latency limit. Open Device to see local health readings.'),
       const SizedBox(height:10),
@@ -147,6 +152,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
       historyLog=DeviceHistory(prefs!);
       seen=DateTime.fromMillisecondsSinceEpoch(prefs!.getInt('lastSeen')??0);
       interval = prefs!.getInt('interval') ?? 30;
+      conserve=prefs!.getBool('conserve')??false;
       criticalOnly = prefs!.getBool('criticalOnly') ?? false;
       background = prefs!.getBool('background') ?? false;
       alerts = prefs!.getBool('alerts') ?? false;
@@ -172,7 +178,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   Future<void> save() async {
     try {
       final saved = await prefs?.setStringList('history4', services.map((s) => s.encode()).toList());
-      if (saved == true) await prefs?.remove('services');
+      if (saved == true && prefs?.containsKey('services')==true) await prefs?.remove('services');
       if (saved != true) notify('Changes are available for this session only.');
     } catch (_) {
       notify('Could not save the list.');
@@ -182,7 +188,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   void schedule() {
     timer?.cancel();
     if (live && active) {
-      timer = Timer.periodic(Duration(seconds: interval), (_) => check());
+      timer = Timer.periodic(Duration(seconds: effectiveInterval), (_) => check());
     }
   }
 
@@ -200,12 +206,13 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<void> check() async {
+  Future<void> check({Service? added}) async {
     if (busy || services.isEmpty || !active) return;
     setState(() => busy = true);
     try {
-      await Future.wait(services.toList().map((s) async {
-        final row = await measure(s.url);
+      final targets=added==null ? services.toList() : [added];
+      await Future.wait(targets.map((s) async {
+        final row = await widget.probe(s.url);
         if (!mounted || !services.contains(s)) return;
         final message = s.record(row);
         if (message != null && alerts && (!criticalOnly || s.priority==3)) {
@@ -259,10 +266,11 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     if (remote) {
       await connect(endpoint(raw).origin, secret);
     } else {
-      setState(() => services.add(Service(endpoint(raw))));
+      final service=Service(endpoint(raw));
+      setState((){ services.add(service); welcome=false; });
       await save();
       if (background) await syncJob();
-      if (mounted) await check();
+      if (mounted) await check(added:service);
     }
   }
 
@@ -309,6 +317,14 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         ],
         TextButton.icon(icon: const Icon(Icons.delete_outline), label: const Text('Remove service'),
           onPressed: () async {
+            final remove=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+              title:const Text('Remove service?'),
+              content:Text('Delete local checks, incidents and links for ${s.url}? Shared reports are unchanged.'),
+              actions:[
+                TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+                FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Remove')),
+              ]));
+            if(remove!=true || !mounted) return;
             if(pinned.contains(s.url.toString())) await pin(s);
             if(!mounted) return;
             setState(() { services.remove(s); for (final other in services) { other.dependencies.remove(s.url.toString()); } if (services.isEmpty) live = false; });
@@ -348,8 +364,16 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         if (!ready || busy) const LinearProgressIndicator(),
         if (page == 0) ...[
           if(welcome) guide(),
-          if (services.isEmpty && ready && !welcome) const Card(child: Padding(padding: EdgeInsets.all(22),
-            child: Text('Check an HTTPS service directly from your phone. Add a health URL to measure response time and track outages.'))),
+          if (services.isEmpty && ready && !welcome) Card(child:Padding(
+            padding:const EdgeInsets.all(22),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Icon(Icons.monitor_heart_outlined,size:38,color:Colors.tealAccent),
+              const SizedBox(height:12),
+              Text('Ready for your first check',style:Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height:8),
+              const Text('Add an HTTPS health endpoint or explore this phone without a server.'),
+              TextButton.icon(onPressed:()=>setState(()=>page=4),
+                icon:const Icon(Icons.phone_android),label:const Text('Explore device health')),
+            ]))),
           if (services.isNotEmpty) ...[
             Container(
               padding: const EdgeInsets.all(16),
@@ -374,7 +398,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
                   Text(background ? 'Background enabled' : 'Foreground only'),
                 ])),
               ])),
-            SwitchListTile(title: const Text('Live checks'), subtitle: Text('Every $interval seconds while open'),
+            SwitchListTile(title: const Text('Live checks'), subtitle: Text('Every $effectiveInterval seconds while open'),
               value: live, onChanged: (v) { setState(() => live = v); schedule(); if (v) check(); }),
             for (final s in ordered) tile(s),
             OutlinedButton.icon(onPressed: busy ? null : check, icon: const Icon(Icons.refresh), label: const Text('Check all')),
@@ -428,19 +452,29 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
               setState(()=>startTab=v);
               if(await prefs?.setInt('startTab',v)!=true) notify('Could not save start screen.');
             })),
+          SwitchListTile(title:const Text('Reduce network use'),
+            subtitle:const Text('Limit foreground service polling to once every two minutes. Manual checks stay available.'),
+            value:conserve,onChanged:(v) async {
+              setState(()=>conserve=v);
+              schedule();
+              await prefs?.setBool('conserve',v);
+            }),
           ListTile(title:const Text('Live check interval'),trailing:DropdownButton<int>(
-            value:interval,items:[for(final n in [15,30,60,120]) DropdownMenuItem(value:n,child:Text('$n sec'))],
-            onChanged:(v) async {
+            value:conserve?120:interval,items:[for(final n in [15,30,60,120]) DropdownMenuItem(value:n,child:Text('$n sec'))],
+            onChanged:conserve?null:(v) async {
               if(v==null) return;
               setState(()=>interval=v);
               schedule();
               await prefs?.setInt('interval',v);
             })),
           const Divider(),
+          ListTile(leading:const Icon(Icons.privacy_tip_outlined),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC1'),
+            onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
           Text('Connections',style:Theme.of(context).textTheme.titleLarge),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),
             subtitle: const Text('Sign in with a viewer token'), onTap: () => configure(remote: true)),
-          ListTile(leading: const Icon(Icons.usb), title: const Text('USB development'),
+          if(!kReleaseMode) ListTile(leading: const Icon(Icons.usb), title: const Text('USB development'),
             subtitle: const Text('Local FastAPI and demo service'), onTap: () => connect('http://127.0.0.1:8000','')),
           const Text('Opening a server pauses direct live checks. Return to Services to restart them.'),
         ],

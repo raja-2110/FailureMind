@@ -1,4 +1,12 @@
-# FailureMind 0.9 • Android developer preview
+# FailureMind 1.0 RC1 • Android reliability monitor
+
+[Start here](USER_GUIDE.md) · [Release notes](RELEASE_NOTES.md)
+
+The Android app can monitor HTTPS services and local device metrics without a laptop. Use the ARM64 evaluation bundle for phone testing. The debug build includes a USB demo. For optional server integrations, see the sections below.
+
+## Release candidate
+
+Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC1 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
 
 ## Version 0.9
 
@@ -62,7 +70,7 @@ The Actions artifact includes app-debug.apk and SHA256SUMS. Compare Get-FileHash
 
 Install the debug APK from the latest successful Actions run. When upgrading between CI builds, Android may reject a different debug signing key. Uninstalling the old app clears its local settings. Use a test device or back up any needed information first.
 
-1. Open Services and add a read-only HTTPS health URL you are authorized to monitor. Avoid paths containing secrets. The phone saves up to eight URLs in local preferences. Adding a service checks all configured services once. Launching the app restores the last saved results.
+1. Open Services and add a read-only HTTPS health URL you are authorized to monitor. Avoid paths containing secrets. The phone saves up to eight URLs in local preferences. Adding a service checks only that endpoint. Launching the app restores the last saved results.
 2. Tap Check all or enable Live checks for 30-second foreground polling. Expand a card for the last five results and a 20-check chart. The phone times GET response headers, follows no redirects and discards the body. A redirect counts as reachable. Failures include device connectivity problems.
 3. In Settings, enable Device alerts if desired. Android may request notification permission. Only the hostname and transition details appear in local notifications. Live checks pause outside the app. Results, alert preferences and incidents persist locally.
 4. Direct checks open an incident on transport failure, HTTP 4xx/5xx or latency at the service limit or above (default 1500 ms). Two successful checks below that threshold resolve it. A separate statistical warning requires five prior HTTP 2xx/3xx results and a latency exceeding both 3x their median and the median plus 200 ms. This is an explanatory heuristic, with no trained model.

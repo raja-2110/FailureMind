@@ -7,3 +7,9 @@ mobile/.dart_tool/
 mobile/build/
 mobile/.flutter*
 .idea/
+*.jks
+*.keystore
+key.properties
+*.p12
+.env.*
+!.env.example

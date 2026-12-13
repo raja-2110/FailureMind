@@ -1,3 +1,4 @@
+import 'boundary.dart';
 import 'analysis.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -96,6 +97,7 @@ class _ReportsState extends State<Reports> {
     if(mounted) setState((){});
   }
   String local = '';
+  String? chatOrigin;
   List<Service> get measured => widget.services.where((s) => s.rows.isNotEmpty).toList();
   List<Map<String,dynamic>> get summaries => measured.map((s) => s.summary).toList();
 
@@ -130,6 +132,9 @@ class _ReportsState extends State<Reports> {
     Future<String> request() async {
       final uri = endpoint(server);
       if (token.length < 32 || (uri.path.isNotEmpty && uri.path!='/')) throw const FormatException();
+      if(ai && chat.isNotEmpty && !sameConversation(chatOrigin,uri)){
+        return 'This chat belongs to another server. Clear chat before switching.';
+      }
       final req = await client.openUrl(read?'GET':ai?'POST':'PUT',
         uri.replace(path:ai?'/api/v1/investigate':'/api/v1/report'));
       req.followRedirects=false;
@@ -147,9 +152,10 @@ class _ReportsState extends State<Reports> {
           _ => 'Server returned HTTP ${response.statusCode}.',
         };
       }
-      final data=jsonDecode(await utf8.decoder.bind(response).join());
+      final data=await readServerJson(response);
       if (ai) {
         if(mounted){
+          chatOrigin=uri.origin;
           chat.add((question:questions.last,answer:data['answer'] as String));
           if(chat.length>8) chat.removeAt(0);
           question.clear();
@@ -234,7 +240,8 @@ class _ReportsState extends State<Reports> {
             const Text('AI hypothesis • verify against logs'),
             SelectableText(turn.answer),
           ]))),
-        if(chat.isNotEmpty) TextButton(onPressed:working?null:()=>setState(()=>chat.clear()),child:const Text('Clear chat')),
+        if(chat.isNotEmpty) Text('Conversation server • $chatOrigin'),
+        if(chat.isNotEmpty) TextButton(onPressed:working?null:()=>setState((){chat.clear();chatOrigin=null;question.clear();result="";}),child:const Text('Clear chat')),
         TextField(controller:question,maxLength:400,enabled:!working,
           decoration:const InputDecoration(labelText:'Ask about the numbered services')),
       ],

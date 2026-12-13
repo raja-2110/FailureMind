@@ -115,7 +115,13 @@ class MainActivity : FlutterActivity() {
                     val store = getSharedPreferences("monitor", MODE_PRIVATE)
                     try {
                         synchronized(MonitorJob.lock) {
-                            store.edit().putBoolean("criticalOnly",call.argument<Boolean>("criticalOnly")==true).putString("limits",org.json.JSONObject(call.argument<Map<String,Int>>("limits").orEmpty()).toString()).putStringSet("urls",urls).putBoolean("alerts",call.argument<Boolean>("alerts")==true).commit()
+                            val previous = org.json.JSONArray(store.getString("queue","[]"))
+                            val retained = org.json.JSONArray()
+                            for (i in 0 until previous.length()) {
+                                val row = previous.optJSONArray(i) ?: continue
+                                if (urls.contains(row.optString(0))) retained.put(row)
+                            }
+                            store.edit().putString("queue",retained.toString()).putBoolean("criticalOnly",call.argument<Boolean>("criticalOnly")==true).putString("limits",org.json.JSONObject(call.argument<Map<String,Int>>("limits").orEmpty()).toString()).putStringSet("urls",urls).putBoolean("alerts",call.argument<Boolean>("alerts")==true).commit()
                         }
                         if (urls.isEmpty()) {
                             scheduler.cancel(MonitorJob.ID)

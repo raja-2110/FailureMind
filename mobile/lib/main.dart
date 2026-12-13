@@ -1,6 +1,6 @@
 import 'fleet.dart';
 import 'dart:async';
-import 'dart:convert';
+import 'boundary.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 
@@ -19,7 +19,7 @@ Future<Reading> probe(String server, String token) async {
     if (response.statusCode == 401 || response.statusCode == 403) throw const AccessDenied();
     if (response.statusCode == 503) throw const HttpException('Database unavailable');
     if (response.statusCode != 200) throw const FormatException();
-    final data = jsonDecode(await utf8.decoder.bind(response).join());
+    final data = await readServerJson(response);
     final history = [
       for (final row in data['history'] as List)
         (time: DateTime.parse(row['time']).toLocal(), ms: (row['ms'] as num).toDouble())
