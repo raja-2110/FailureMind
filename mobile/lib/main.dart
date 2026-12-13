@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 
-typedef Reading = ({String engine, List<({DateTime time, double ms})> history});
+typedef Metric = ({int status, double ms, DateTime time});
+typedef Incident = ({String reason, DateTime opened, DateTime? closed});
+typedef Reading = ({List<Metric> samples, List<Incident> events, String engine, List<({DateTime time, double ms})> history});
 const server = 'http://127.0.0.1:8000';
 
 Future<Reading> probe() async {
@@ -18,7 +21,18 @@ Future<Reading> probe() async {
         (time: DateTime.parse(row['time']).toLocal(), ms: (row['ms'] as num).toDouble())
     ];
     if (data['status'] != 'ok' || history.isEmpty) throw const FormatException();
-    return (engine: data['engine'] as String, history: history);
+    final monitor = data['monitoring'];
+    final samples = <Metric>[
+      for (final r in monitor['samples'] as List)
+        (status: r['status'] as int, ms: (r['ms'] as num).toDouble(),
+         time: DateTime.parse(r['time']).toLocal())
+    ];
+    final events = <Incident>[
+      for (final r in monitor['incidents'] as List)
+        (reason: r['reason'] as String, opened: DateTime.parse(r['opened']).toLocal(),
+         closed: r['closed'] == null ? null : DateTime.parse(r['closed']).toLocal())
+    ];
+    return (samples: samples, events: events, engine: data['engine'] as String, history: history);
   }
   try {
     return await fetch().timeout(const Duration(seconds: 7));
@@ -49,7 +63,64 @@ class Dashboard extends StatefulWidget {
   State<Dashboard> createState() => _DashboardState();
 }
 
-class _DashboardState extends State<Dashboard> {
+class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
+  Timer? timer;
+  bool live = false;
+
+  void schedule(bool active) {
+    timer?.cancel();
+    if (live && active) {
+      timer = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    schedule(state == AppLifecycleState.resumed);
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  String stamp(DateTime t) => t.toString().split('.').first;
+
+  List<Widget> overview(Reading data) {
+    final rows = data.samples;
+    if (rows.isEmpty) {
+      return [const ListTile(title: Text('Waiting for telemetry'),
+        subtitle: Text('Start backend/demo.py on the connected computer.'))];
+    }
+    final last = rows.first;
+    final stale = DateTime.now().difference(last.time).inSeconds > 20;
+    final active = data.events.any((item) => item.closed == null);
+    final errors = rows.where((r) => r.status >= 500).length;
+    final peak = rows.map((r) => r.ms).reduce((a,b) => a > b ? a : b);
+    return [
+      const Text('DEMO SERVICE   /   HTTP'),
+      Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(stale ? 'No recent data' : active ? 'Incident open' : 'Operational',
+            style: Theme.of(context).textTheme.headlineSmall),
+          Text('Last response   HTTP ${last.status}  •  ${last.ms.toStringAsFixed(1)} ms'),
+          Text(stamp(last.time)),
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (final r in rows.reversed)
+              Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 1),
+                child: Container(height: 4 + 52 * r.ms / (peak > 0 ? peak : 1),
+                  color: r.status >= 500 || r.ms >= 500 ? Colors.orange : Colors.tealAccent)))
+          ]),
+          const SizedBox(height: 10),
+          Text('Last ${rows.length} requests  •  ${(100*errors/rows.length).toStringAsFixed(1)}% 5xx'),
+          Text('Peak latency  ${peak.toStringAsFixed(1)} ms'),
+        ]))),
+    ];
+  }
+
   int page = 0;
   Reading? reading;
   String? error;
@@ -58,6 +129,7 @@ class _DashboardState extends State<Dashboard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     refresh();
   }
 
@@ -86,11 +158,31 @@ class _DashboardState extends State<Dashboard> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         children: [
-          Text(page == 0 ? 'Overview' : 'Check history', style: theme.textTheme.headlineLarge),
+          Text(['Overview', 'Check history', 'Incidents'][page], style: theme.textTheme.headlineLarge),
           const SizedBox(height: 18),
+          SwitchListTile(contentPadding: EdgeInsets.zero,
+            title: const Text('Live updates'), subtitle: const Text('Every 5 seconds while open'),
+            value: live, onChanged: (value) {
+              setState(() => live = value);
+              schedule(true);
+              if (value) refresh();
+            }),
           if (busy) const LinearProgressIndicator(),
           if (error != null) Text(error!, style: TextStyle(color: accent)),
           if (data != null) ...[
+            if (page == 0 && error == null) ...overview(data),
+            if (page == 2) ...[
+              const Text('Demo HTTP • Opens on 5xx or latency ≥500 ms. Two consecutive healthy requests resolve it.'),
+              if (error != null) const Text('Last known results'),
+              if (data.events.isEmpty) const Text('No recorded incidents'),
+              for (final event in data.events)
+                Card(child: ListTile(
+                  leading: Icon(event.closed == null ? Icons.warning_amber : Icons.check_circle_outline),
+                  title: Text(event.closed == null ? 'Open' : 'Resolved'),
+                  subtitle: Text('${event.reason}\nOpened ${stamp(event.opened)}'
+                    '${event.closed == null ? "" : "\nResolved ${stamp(event.closed!)}"}'),
+                )),
+            ],
             if (page == 0) Card(child: Padding(padding: const EdgeInsets.all(22),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('LAST SUCCESSFUL CHECK', style: TextStyle(color: accent, letterSpacing: 1.4)),
@@ -108,13 +200,14 @@ class _DashboardState extends State<Dashboard> {
           FilledButton.icon(onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh),
             label: Text(busy ? 'Checking…' : error == null ? 'Run check' : 'Retry')),
           const SizedBox(height: 18),
-          const Text('Local development • USB\nChecks run on launch and on request. History shows up to 10 successful checks.'),
+          const Text('Local development • USB\nHistory records database checks. '),
         ],
       ))),
       bottomNavigationBar: NavigationBar(selectedIndex: page, onDestinationSelected: (i) => setState(() => page = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+          NavigationDestination(icon: Icon(Icons.notifications_none), label: 'Incidents'),
         ]),
     );
   }

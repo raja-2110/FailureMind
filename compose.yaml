@@ -14,6 +14,7 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     environment:
       DATABASE_URL: postgresql://postgres:${FM_PASSWORD}@db/postgres
+      FM_INGEST_TOKEN: ${FM_INGEST_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy

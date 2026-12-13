@@ -6,7 +6,7 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     env:
-      FM_PASSWORD: temporaryCIonly
+      FM_DEMO_INTERVAL: "0.05"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,10 +14,19 @@ jobs:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt httpx
       - run: cd backend && python -m unittest -v
+      - name: Generate temporary credentials for the isolated test
+        run: |
+          for key in FM_PASSWORD FM_INGEST_TOKEN; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
       - run: docker compose up -d --build
       - run: |
           curl --retry 15 --retry-all-errors --max-time 5 --retry-delay 2 -fsS http://127.0.0.1:8000/health
           curl -fsS -X POST http://127.0.0.1:8000/api/v1/check | grep PostgreSQL
+          python backend/demo.py
+          curl -fsS -X POST http://127.0.0.1:8000/api/v1/check | python -c "import json,sys; m=json.load(sys.stdin)['monitoring']; assert len(m['samples'])==7 and m['incidents'][0]['closed']"
   android:
     runs-on: ubuntu-latest
     steps:

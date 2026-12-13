@@ -30,3 +30,26 @@ class Tests(unittest.TestCase):
         with patch.object(main, "connect", side_effect=OSError):
             assert client.post("/api/v1/check").status_code == 503
         assert client.get("/health").status_code == 200
+
+    def test_ingestion(self):
+        with patch.dict(os.environ, FM_INGEST_TOKEN="x"*32):
+            url = "/api/v1/telemetry"
+            headers = {"Authorization": "Bearer "+"x"*32}
+            def send(code, ms):
+                return client.post(url, headers=headers, json={"status":code,"ms":ms}).status_code
+            def events():
+                return client.post("/api/v1/check").json()["monitoring"]["incidents"]
+            self.assertEqual(client.post(url,json={"status":200,"ms":1}).status_code,401)
+            self.assertEqual(send(600, 1),422)
+            self.assertEqual(send(200, -1),422)
+            self.assertEqual(send(200, 499),200)
+            self.assertEqual(events(),[])
+            self.assertEqual(send(200,500),200)
+            send(503,10)
+            send(200,1)
+            self.assertEqual(len(events()),1)
+            self.assertIsNone(events()[0]["closed"])
+            send(200,2)
+            self.assertIsNotNone(events()[0]["closed"])
+            send(500,2)
+            self.assertEqual(len(events()),2)

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from time import perf_counter
 from fastapi import FastAPI, HTTPException
 
-app = FastAPI(title="FailureMind", version="0.1.0")
+app = FastAPI(title="FailureMind", version="0.2.0")
 
 
 def connect():
@@ -34,9 +34,63 @@ def check():
                 db.execute(f"INSERT INTO checks VALUES ({args})", (stamp, elapsed))
                 db.execute("DELETE FROM checks WHERE stamp NOT IN (SELECT stamp FROM checks ORDER BY stamp DESC LIMIT 100)")
                 rows = db.execute("SELECT stamp, ms FROM checks ORDER BY stamp DESC LIMIT 10").fetchall()
+                monitoring = snapshot(db)
         finally:
             db.close()
     except Exception as exc:
         raise HTTPException(503, "Database check failed") from exc
-    return {"status": "ok", "engine": "PostgreSQL" if os.getenv("DATABASE_URL") else "SQLite",
+    return {"monitoring": monitoring, "status": "ok", "engine": "PostgreSQL" if os.getenv("DATABASE_URL") else "SQLite",
             "history": [{"time": t, "ms": ms} for t, ms in rows]}
+
+
+from hmac import compare_digest
+from fastapi import Header
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Sample(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    status: int = Field(ge=100, le=599)
+    ms: float = Field(ge=0, le=600000, allow_inf_nan=False)
+
+
+def snapshot(db):
+    db.execute("CREATE TABLE IF NOT EXISTS samples (stamp TEXT PRIMARY KEY, code INTEGER, ms REAL)")
+    db.execute("CREATE TABLE IF NOT EXISTS incidents (opened TEXT PRIMARY KEY, reason TEXT, closed TEXT)")
+    rows = db.execute("SELECT stamp,code,ms FROM samples ORDER BY stamp DESC LIMIT 20").fetchall()
+    events = db.execute("SELECT opened,reason,closed FROM incidents ORDER BY opened DESC LIMIT 10").fetchall()
+    return {"samples": [dict(time=t, status=c, ms=m) for t,c,m in rows],
+            "incidents": [dict(opened=o, reason=r, closed=c) for o,r,c in events]}
+
+
+@app.post("/api/v1/telemetry")
+def ingest(sample: Sample, authorization: str = Header(default="")):
+    token = os.getenv("FM_INGEST_TOKEN", "")
+    if len(token) < 24 or not compare_digest(authorization.encode(), f"Bearer {token}".encode()):
+        raise HTTPException(401, "Ingestion requires a configured token")
+    pg = bool(os.getenv("DATABASE_URL"))
+    db = connect()
+    try:
+        with db:
+            if pg:
+                db.execute("SELECT pg_advisory_xact_lock(734028)")
+            else:
+                db.execute("BEGIN IMMEDIATE")
+            snapshot(db)
+            stamp = datetime.now(timezone.utc).isoformat()
+            args = "%s,%s,%s" if pg else "?,?,?"
+            db.execute(f"INSERT INTO samples VALUES ({args})", (stamp, sample.status, sample.ms))
+            db.execute("DELETE FROM samples WHERE stamp NOT IN (SELECT stamp FROM samples ORDER BY stamp DESC LIMIT 200)")
+            recent = snapshot(db)["samples"]
+            active = db.execute("SELECT opened FROM incidents WHERE closed IS NULL").fetchone()
+            bad = [r["status"] >= 500 or r["ms"] >= 500 for r in recent[:2]]
+            if not active and bad[0]:
+                reason = f'HTTP {sample.status} • {sample.ms:.1f} ms'
+                db.execute(f"INSERT INTO incidents VALUES ({args})", (stamp, reason, None))
+                db.execute("DELETE FROM incidents WHERE opened NOT IN (SELECT opened FROM incidents ORDER BY opened DESC LIMIT 100)")
+            elif active and bad == [False, False]:
+                param = "%s" if pg else "?"
+                db.execute(f"UPDATE incidents SET closed={param} WHERE closed IS NULL", (stamp,))
+    finally:
+        db.close()
+    return {"accepted": True}
