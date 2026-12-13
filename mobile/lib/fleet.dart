@@ -125,7 +125,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             }
           }, child: Text(remote ? 'Connect' : 'Add')),
         ],
-      ))));
+      )));
     if (!mounted || accepted != true) return;
     if (remote) {
       await connect(endpoint(raw).origin, secret);
