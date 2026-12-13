@@ -18,6 +18,8 @@ services:
       FM_VIEW_TOKEN: ${FM_VIEW_TOKEN:-}
       FM_LOCAL_DOCKER: "1"
       FM_OPERATOR: ${FM_OPERATOR:-Operator}
+      FM_PUSH_TOPIC: ${FM_PUSH_TOPIC:-}
+      FM_PUSH_TOKEN: ${FM_PUSH_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy

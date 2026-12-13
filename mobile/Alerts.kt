@@ -22,6 +22,31 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "failuremind/alerts").setMethodCallHandler { call, result ->
             when (call.method) {
+                "schedule" -> {
+                    val urls = call.argument<List<String>>("urls").orEmpty().toSet()
+                    val scheduler = getSystemService(JOB_SCHEDULER_SERVICE) as android.app.job.JobScheduler
+                    val store = getSharedPreferences("monitor", MODE_PRIVATE)
+                    try {
+                        synchronized(MonitorJob.lock) {
+                            store.edit().putStringSet("urls",urls).putBoolean("alerts",call.argument<Boolean>("alerts")==true).commit()
+                        }
+                        if (urls.isEmpty()) {
+                            scheduler.cancel(MonitorJob.ID)
+                            result.success(true)
+                        } else {
+                            val job = android.app.job.JobInfo.Builder(MonitorJob.ID,android.content.ComponentName(this,MonitorJob::class.java))
+                                .setRequiredNetworkType(android.app.job.JobInfo.NETWORK_TYPE_ANY)
+                                .setPeriodic(15*60*1000L).setPersisted(true).build()
+                            result.success(scheduler.schedule(job)==android.app.job.JobScheduler.RESULT_SUCCESS)
+                        }
+                    } catch (_: Exception) { result.success(false) }
+                }
+                "collect" -> synchronized(MonitorJob.lock) {
+                    val store = getSharedPreferences("monitor", MODE_PRIVATE)
+                    val data = store.getString("queue","[]")
+                    store.edit().remove("queue").apply()
+                    result.success(data)
+                }
                 "enable" -> {
                     if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
                         if (pending != null) result.success(false)
@@ -52,5 +77,59 @@ class MainActivity : FlutterActivity() {
             pending?.success(enabled())
             pending = null
         }
+    }
+}
+
+// Only public health URLs are scheduled. Viewer tokens never reach the job.
+class MonitorJob : android.app.job.JobService() {
+    companion object {
+        const val ID = 407
+        val lock = Any()
+    }
+    @Volatile private var stopped = false
+    override fun onStopJob(params: android.app.job.JobParameters): Boolean {
+        stopped = true
+        return false
+    }
+    override fun onStartJob(params: android.app.job.JobParameters): Boolean {
+        stopped = false
+        val store = getSharedPreferences("monitor", MODE_PRIVATE)
+        val urls = store.getStringSet("urls", emptySet())?.toList().orEmpty()
+        Thread {
+            for (url in urls) {
+                if (stopped || !store.getStringSet("urls", emptySet())!!.contains(url)) break
+                val start = android.os.SystemClock.elapsedRealtime()
+                val code = try {
+                    val c = java.net.URL(url).openConnection() as javax.net.ssl.HttpsURLConnection
+                    try {
+                        c.connectTimeout = 4000
+                        c.readTimeout = 4000
+                        c.instanceFollowRedirects = false
+                        c.useCaches = false
+                        c.responseCode
+                    } finally { c.disconnect() }
+                } catch (_: Exception) { 0 }
+                val ms = android.os.SystemClock.elapsedRealtime() - start
+                synchronized(lock) {
+                    if (!stopped && store.getStringSet("urls", emptySet())!!.contains(url)) {
+                        val q = org.json.JSONArray(store.getString("queue","[]"))
+                        q.put(org.json.JSONArray().put(url).put(code).put(ms).put(System.currentTimeMillis()))
+                        while (q.length() > 160) q.remove(0)
+                        store.edit().putString("queue",q.toString()).apply()
+                        if (store.getBoolean("alerts",false) && (code !in 200..399 || ms >= 1500)) {
+                            try {
+                                val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this,"incidents") else Notification.Builder(this)
+                                val tap = PendingIntent.getActivity(this, 0, android.content.Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+                                val n = b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(java.net.URL(url).host)
+                                    .setContentText("Background check failed • ${ms}ms").setContentIntent(tap).setAutoCancel(true).build()
+                                (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(url.hashCode(),n)
+                            } catch (_: Exception) { /* permission may have been revoked */ }
+                        }
+                    }
+                }
+            }
+            if (!stopped) jobFinished(params,false)
+        }.start()
+        return true
     }
 }

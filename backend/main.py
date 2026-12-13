@@ -2,10 +2,10 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 from time import perf_counter
-from fastapi import FastAPI, HTTPException, Header, Request
+from fastapi import FastAPI, HTTPException, Header, Request, BackgroundTasks
 from hmac import compare_digest
 
-app = FastAPI(title="FailureMind", version="0.3.0")
+app = FastAPI(title="FailureMind", version="0.4.0")
 
 
 def connect():
@@ -70,7 +70,7 @@ def snapshot(db):
 
 
 @app.post("/api/v1/telemetry")
-def ingest(sample: Sample, authorization: str = Header(default="")):
+def ingest(sample: Sample, tasks: BackgroundTasks, authorization: str = Header(default="")):
     token = os.getenv("FM_INGEST_TOKEN", "")
     if len(token) < 24 or not compare_digest(authorization.encode(), f"Bearer {token}".encode()):
         raise HTTPException(401, "Ingestion requires a configured token")
@@ -91,12 +91,42 @@ def ingest(sample: Sample, authorization: str = Header(default="")):
             active = db.execute("SELECT opened FROM incidents WHERE closed IS NULL").fetchone()
             bad = [r["status"] >= 500 or r["ms"] >= 500 for r in recent[:2]]
             if not active and bad[0]:
+                tasks.add_task(push_transition, "Server demo incident opened")
                 reason = f'HTTP {sample.status} • {sample.ms:.1f} ms'
                 db.execute(f"INSERT INTO incidents VALUES ({args})", (stamp, reason, None))
                 db.execute("DELETE FROM incidents WHERE opened NOT IN (SELECT opened FROM incidents ORDER BY opened DESC LIMIT 100)")
             elif active and bad == [False, False]:
+                tasks.add_task(push_transition, "Server demo recovered")
                 param = "%s" if pg else "?"
                 db.execute(f"UPDATE incidents SET closed={param} WHERE closed IS NULL", (stamp,))
     finally:
         db.close()
     return {"accepted": True}
+
+
+def push_transition(message):
+    """Optional ntfy-compatible HTTPS topic. Never include service URLs or tokens in logs."""
+    import logging
+    import http.client
+    from urllib.parse import urlsplit
+    target = os.getenv("FM_PUSH_TOPIC", "")
+    token = os.getenv("FM_PUSH_TOKEN", "")
+    if not target or not token:
+        return
+    log = logging.getLogger("failuremind")
+    try:
+        url = urlsplit(target)
+        if (url.scheme != "https" or not url.hostname or url.username is not None
+                or url.query or url.fragment or not url.path.strip("/")):
+            log.warning("Invalid push configuration")
+            return
+        connection = http.client.HTTPSConnection(url.hostname, url.port or 443, timeout=4)
+        try:
+            connection.request("POST", url.path, message.encode(),
+                               {"Authorization": f"Bearer {token}", "Title": "FailureMind"})
+            if not 200 <= connection.getresponse().status < 300:
+                log.warning("Push delivery rejected")
+        finally:
+            connection.close()
+    except Exception:
+        log.warning("Push delivery unavailable")

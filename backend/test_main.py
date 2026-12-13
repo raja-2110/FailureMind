@@ -10,7 +10,7 @@ class Tests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        env = patch.dict(os.environ, LOCAL_DB=folder.name+"/test.db", DATABASE_URL="", FM_VIEW_TOKEN="", FM_INGEST_TOKEN="")
+        env = patch.dict(os.environ, LOCAL_DB=folder.name+"/test.db", DATABASE_URL="", FM_VIEW_TOKEN="", FM_INGEST_TOKEN="", FM_PUSH_TOKEN="", FM_PUSH_TOPIC="")
         env.start()
         self.addCleanup(env.stop)
 
@@ -65,3 +65,26 @@ class Tests(unittest.TestCase):
             self.assertNotIn(token, response.text)
             self.assertEqual(client.post("/api/v1/telemetry", headers=headers,
                                          json={"status":200,"ms":10}).status_code, 401)
+
+    def test_server_push_only_on_transitions(self):
+        import secrets
+        token = secrets.token_hex(32)
+        with patch.dict(os.environ, FM_INGEST_TOKEN=token), patch.object(main, "push_transition") as push:
+            for code in [503, 503, 200, 200, 200]:
+                response = client.post("/api/v1/telemetry", json={"ms":20,"status":code},
+                                       headers={"Authorization":"Bearer " + token})
+                self.assertEqual(response.status_code,200)
+            self.assertEqual(push.call_count,2)
+
+    def test_push_transport(self):
+        import secrets
+        with patch.dict(os.environ, FM_PUSH_TOKEN=secrets.token_hex(32)), patch("http.client.HTTPSConnection") as host:
+            for target in ["", "http://example.org/topic", "https://example.org"]:
+                os.environ["FM_PUSH_TOPIC"] = target
+                main.push_transition("Test")
+            host.assert_not_called()
+            os.environ["FM_PUSH_TOPIC"] = "https://example.org/topic"
+            host.return_value.getresponse.return_value.status = 200
+            main.push_transition("Test")
+            host.assert_called_once_with("example.org", 443, timeout=4)
+            self.assertEqual(host.return_value.request.call_args.args[:3], ("POST","/topic",b"Test"))

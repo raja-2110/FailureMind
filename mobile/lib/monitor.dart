@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 Uri endpoint(String input) {
@@ -36,6 +37,7 @@ class Service {
   Service(this.url);
   final rows = <Result>[];
   final events = <String>[];
+  final outcomes = <bool>[];
   bool open = false;
   int good = 0;
   String? signal;
@@ -49,6 +51,8 @@ class Service {
     rows.insert(0, r);
     if (rows.length > 20) rows.removeLast();
     final bad = r.code < 200 || r.code >= 400 || r.ms >= 1500;
+    outcomes.add(bad);
+    if (outcomes.length > 240) outcomes.removeAt(0);
     good = bad ? 0 : good + 1;
     if ((bad && !open) || (open && good >= 2)) {
       open = bad;
@@ -60,4 +64,68 @@ class Service {
     }
     return null;
   }
+}
+
+extension Evidence on Service {
+  String encode() => jsonEncode({
+    'url':url.toString(), 'open':open, 'good':good, 'events':events,
+    'outcomes':outcomes, 'signal':signal,
+    'rows':[for (final r in rows) [r.code,r.ms,r.at.millisecondsSinceEpoch]]
+  });
+
+  String get investigation {
+    if (rows.isEmpty) return 'Run a check to collect evidence.';
+    final r = rows.first;
+    if (r.code == 0) return 'No HTTP response. Compare other services and check connectivity, DNS and certificate validity.';
+    if (r.code >= 500) return 'HTTP ${r.code} from the server. Compare upstream logs and recent deployments.';
+    if (r.code == 429) return 'HTTP 429 suggests rate limiting. Pause polling and review request quotas.';
+    if (r.code >= 400) return 'HTTP ${r.code}. Verify the route and whether access requires authentication.';
+    if (r.ms >= 1500 || signal != null) return '${r.ms} ms to response headers. Compare server timing with another network to isolate delay.';
+    if (open) return 'One healthy response. Waiting for a second before resolving.';
+    return 'No threshold breach in the latest check.';
+  }
+}
+
+Service decodeService(String encoded) {
+  final d = jsonDecode(encoded);
+  final s = Service(endpoint(d['url']));
+  s.open = d['open'];
+  s.good = d['good'];
+  s.events.addAll((d['events'] as List).cast<String>());
+  s.outcomes.addAll((d['outcomes'] as List).cast<bool>());
+  s.signal = d['signal'];
+  for (final r in d['rows']) {
+    s.rows.add((code:r[0] as int, ms:r[1] as int, at:DateTime.fromMillisecondsSinceEpoch(r[2])));
+  }
+  return s;
+}
+
+// Laplace-smoothed two-state Markov model. Hold out the last third in time order.
+String forecast(List<bool> y) {
+  if (y.length < 60) return 'Learning • ${y.length}/60 checks';
+  final cut = y.length * 2 ~/ 3;
+  final counts = [0,0], fails = [0,0];
+  for (int i=1;i<cut;i++) {
+    final state = y[i-1] ? 1 : 0;
+    counts[state]++;
+    if (y[i]) fails[state]++;
+  }
+  final prior = (1 + y.take(cut).where((b) => b).length)/(cut+2);
+  double predict(bool prev) {
+    final k = prev ? 1 : 0;
+    return (fails[k]+1)/(counts[k]+2);
+  }
+  final test = y.skip(cut).toSet();
+  if (counts.any((n) => n < 5) || test.length != 2) return 'Insufficient variation to validate a forecast';
+  double loss = 0, base = 0;
+  for (int i=cut;i<y.length;i++) {
+    final outcome = y[i] ? 1 : 0;
+    final error = predict(y[i-1])-outcome;
+    loss += error*error;
+    base += (prior-outcome)*(prior-outcome);
+  }
+  if (loss >= base) return 'Forecast withheld • no improvement over the base rate';
+  final n = y.length-cut;
+  return 'Experimental • ${(predict(y.last)*100).round()}% risk of a breach next check'
+      '\nMarkov v1 • $n validation checks • Brier ${(loss/n).toStringAsFixed(3)} vs ${(base/n).toStringAsFixed(3)}';
 }

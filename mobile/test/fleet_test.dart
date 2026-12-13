@@ -10,6 +10,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('example.org'), findsOneWidget);
     expect(find.text('Not checked'), findsOneWidget);
+    await tester.ensureVisible(find.text('Add service'));
     await tester.tap(find.text('Add service'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'http://example.org');

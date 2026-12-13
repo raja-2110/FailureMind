@@ -30,3 +30,10 @@ if "android.permission.POST_NOTIFICATIONS" not in text:
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:allowBackup="false"''', 1)
 manifest.write_text(text, encoding="utf8")
+if "MonitorJob" not in text:
+    text = text.replace("<application", '''<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <application''', 1).replace("</application>", '''<service android:name=".MonitorJob"
+        android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
+    </application>''')
+    manifest.write_text(text, encoding="utf8")

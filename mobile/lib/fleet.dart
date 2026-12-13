@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,7 +16,47 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   static const channel = MethodChannel('failuremind/alerts');
   final services = <Service>[];
   bool live = false, alerts = false, busy = false, ready = false, active = true;
+  bool background = false;
   Timer? timer;
+
+  Future<void> collect() async {
+    if (prefs == null) return;
+    try {
+      final raw = await channel.invokeMethod<String>('collect');
+      if (!mounted || raw == null || raw == '[]') return;
+      for (final item in jsonDecode(raw)) {
+        final service = services.where((s) => s.url.toString() == item[0]).firstOrNull;
+        if (service == null) continue;
+        final at = DateTime.fromMillisecondsSinceEpoch(item[3]);
+        if (service.rows.isNotEmpty && !at.isAfter(service.rows.first.at)) continue;
+        service.record((code:item[1] as int, ms:item[2] as int, at:at));
+      }
+      setState(() {});
+      await save();
+    } on MissingPluginException {
+      return;
+    } catch (_) {
+      notify('Could not import background results.');
+    }
+  }
+
+  Future<void> syncJob() async {
+    if (services.isEmpty) background = false;
+    try {
+      final ok = await channel.invokeMethod<bool>('schedule', {
+        'urls': background ? services.map((s) => s.url.toString()).toList() : <String>[],
+        'alerts': alerts,
+      });
+      if (ok != true) throw StateError('unavailable');
+      await prefs?.setBool('background',background);
+      await prefs?.setBool('alerts',alerts);
+    } catch (_) {
+      background = prefs?.getBool('background') ?? false;
+      notify('Android could not update the schedule. Check system settings.');
+    }
+    if (mounted) setState(() {});
+  }
+
   SharedPreferences? prefs;
   int page = 0;
 
@@ -33,9 +74,19 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   Future<void> restore() async {
     try {
       prefs = await SharedPreferences.getInstance();
-      for (final s in prefs!.getStringList('services') ?? <String>[]) {
-        services.add(Service(endpoint(s)));
+      background = prefs!.getBool('background') ?? false;
+      alerts = prefs!.getBool('alerts') ?? false;
+      final history = prefs!.getStringList('history4');
+      if (history != null) {
+        for (final item in history) {
+          services.add(decodeService(item));
+        }
+      } else {
+        for (final url in prefs!.getStringList('services') ?? <String>[]) {
+          services.add(Service(endpoint(url)));
+        }
       }
+      await collect();
     } catch (_) {
       notify('Could not restore all services.');
     } finally {
@@ -45,7 +96,8 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
 
   Future<void> save() async {
     try {
-      final saved = await prefs?.setStringList('services', services.map((s) => s.url.toString()).toList());
+      final saved = await prefs?.setStringList('history4', services.map((s) => s.encode()).toList());
+      if (saved == true) await prefs?.remove('services');
       if (saved != true) notify('Changes are available for this session only.');
     } catch (_) {
       notify('Could not save the list.');
@@ -62,6 +114,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     active = state == AppLifecycleState.resumed;
+    if (active && ready) collect();
     schedule();
   }
 
@@ -88,6 +141,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           }
         }
       }));
+      await save();
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -132,6 +186,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     } else {
       setState(() => services.add(Service(endpoint(raw))));
       await save();
+      if (background) await syncJob();
       if (mounted) await check();
     }
   }
@@ -155,6 +210,12 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(s.url.path.isEmpty ? '/' : s.url.path),
+        const SizedBox(height: 12),
+        Text('Investigation', style: Theme.of(context).textTheme.titleMedium),
+        Text(s.investigation),
+        const SizedBox(height: 12),
+        Text('Next check', style: Theme.of(context).textTheme.titleMedium),
+        Text(forecast(s.outcomes)),
         if (s.signal != null) Text(s.signal!, style: const TextStyle(color: Colors.amber)),
         if (latest != null) ...[
           const SizedBox(height: 12),
@@ -171,6 +232,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           onPressed: () async {
             setState(() { services.remove(s); if (services.isEmpty) live = false; });
             schedule();
+            if (background) await syncJob();
             await save();
           }),
       ],
@@ -190,7 +252,20 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           if (services.isEmpty && ready) const Card(child: Padding(padding: EdgeInsets.all(22),
             child: Text('Check an HTTPS service directly from your phone. Add a health URL to measure response time and track outages.'))),
           if (services.isNotEmpty) ...[
-            Text('${services.length} monitored   •   $count open incidents'),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(colors:[Color(0xff123b41), Color(0xff192c46)])),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(count == 0 ? 'No open incidents' : '$count open incidents',
+                  style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 8),
+                Text('${services.length} services  •  ${services.where((s) => s.rows.isNotEmpty).length} checked'),
+                const SizedBox(height: 10),
+                Text(background ? 'Background checks enabled' : 'Foreground only'),
+                const SizedBox(height: 8),
+                const Text('Expand a service for evidence and risk.'),
+              ])),
             SwitchListTile(title: const Text('Live checks'), subtitle: const Text('Every 30 seconds while open'),
               value: live, onChanged: (v) { setState(() => live = v); schedule(); if (v) check(); }),
             for (final s in services) tile(s),
@@ -199,20 +274,27 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           if (services.length < 8) FilledButton.icon(onPressed: ready && !busy ? () => configure() : null,
             icon: const Icon(Icons.add), label: const Text('Add service')),
           const SizedBox(height: 14),
-          const Text('Direct HTTPS • No USB required. History lasts for this session.'),
+          const Text('Direct HTTPS • No USB required. History saved on this device.'),
         ],
         if (page == 1) ...[
           const Text('A failed connection, HTTP 4xx/5xx or latency ≥1.5 seconds opens an incident. Two healthy checks close it.'),
-          if (services.every((s) => s.events.isEmpty)) const ListTile(title: Text('No incidents this session')),
+          if (services.every((s) => s.events.isEmpty)) const ListTile(title: Text('No recorded incidents')),
           for (final s in services) for (final event in s.events)
             Card(child: ListTile(title: Text(s.url.toString()), subtitle: Text(event))),
         ],
         if (page == 2) ...[
-          SwitchListTile(title: const Text('Device alerts'), subtitle: const Text('Local notifications for direct checks this session. Shows hostname and incident status.'),
+          SwitchListTile(title: const Text('Background checks'),
+            subtitle: const Text('All saved services • Android schedules about every 15 minutes or later. Uses network and battery.'),
+            value: background, onChanged: services.isEmpty && !background ? null : (v) async {
+              background = v;
+              await syncJob();
+            }),
+          SwitchListTile(title: const Text('Device alerts'), subtitle: const Text('Local notifications for direct checks. Shows hostname and incident status.'),
             value: alerts, onChanged: (v) async {
               bool ok = false;
               try { ok = v && await channel.invokeMethod<bool>('enable') == true; } catch (_) { ok = false; }
               if (mounted) setState(() => alerts = ok);
+              await syncJob();
               if (v && !ok) notify('Notifications unavailable. Check Android settings.');
             }),
           const Divider(),
