@@ -1,3 +1,4 @@
+import 'analysis.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -37,7 +38,8 @@ String describe(Map m) {
 
 class Reports extends StatefulWidget {
   final List<Service> services;
-  const Reports(this.services,{super.key});
+  final Future<void> Function()? save;
+  const Reports(this.services,{super.key,this.save});
   @override
   State<Reports> createState() => _ReportsState();
 }
@@ -45,6 +47,54 @@ class Reports extends StatefulWidget {
 class _ReportsState extends State<Reports> {
   bool working = false;
   String result = '';
+  final chat = <({String question,String answer})>[];
+  final question = TextEditingController();
+
+  @override
+  void dispose(){
+    question.dispose();
+    super.dispose();
+  }
+
+  Future<void> export() async {
+    setState(() => working=true);
+    try {
+      final bytes=await reliabilityPdf(summaries);
+      if(!mounted) return;
+      const channel=MethodChannel('failuremind/alerts');
+      final ok=await channel.invokeMethod<bool>('exportPdf',bytes);
+      local=ok==true?'PDF saved':'Export cancelled';
+    } catch (_) {
+      local='Unable to save. Choose a writable folder and retry.';
+    } finally {
+      if(mounted) setState(()=>working=false);
+    }
+  }
+
+  Future<void> mapServices() async {
+    await showDialog<void>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>
+      AlertDialog(title:const Text('Service dependencies'),
+        content: SizedBox(width:380,child:SingleChildScrollView(child:Column(
+          mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('Choose the services each endpoint needs. Links are stored locally.'),
+            for(final service in widget.services) ExpansionTile(
+              title:Text(service.url.toString()),subtitle:Text('Depends on ${service.dependencies.length}'),
+              children:[
+                for(final other in widget.services.where((s)=>s!=service))
+                  CheckboxListTile(title:Text(other.url.toString()),value:service.dependencies.contains(other.url.toString()),
+                    onChanged:(v) async {
+                      update((){
+                        if(v==true){service.dependencies.add(other.url.toString());}
+                        else {service.dependencies.remove(other.url.toString());}
+                      });
+                      await widget.save?.call();
+                    }),
+              ]),
+          ]))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Done'))],
+      )));
+    if(mounted) setState((){});
+  }
   String local = '';
   List<Service> get measured => widget.services.where((s) => s.rows.isNotEmpty).toList();
   List<Map<String,dynamic>> get summaries => measured.map((s) => s.summary).toList();
@@ -54,13 +104,17 @@ class _ReportsState extends State<Reports> {
     String server = '', token = '';
     final read = mode == 'Read';
     final ai = mode == 'Ask AI';
+    final input = question.text.trim();
+    final questions = [...chat.reversed.take(3).toList().reversed.map((item)=>item.question),
+      input.isEmpty ? 'Which service needs attention first?' : input];
+    final payload = {'services':report, if(ai) 'questions':questions};
     final accepted = await showDialog<bool>(context: context,builder:(ctx)=>AlertDialog(
       title: Text(mode),
       content: SingleChildScrollView(child: Column(mainAxisSize:MainAxisSize.min,children:[
         Text(read ? 'Read the latest shared summary. Local history stays unchanged.'
-          : ai ? 'Send numbered summaries to your server and its AI provider. Provider charges may apply.'
+          : ai ? 'Send summaries and up to four questions to your server and AI provider. Review for secrets. Charges may apply.'
           : 'Replace the shared server report with these numbered summaries.'),
-        if (!read) ExpansionTile(title:const Text('Review payload'),children:[SelectableText(jsonEncode(report))]),
+        if (!read) ExpansionTile(title:const Text('Review payload'),children:[SelectableText(jsonEncode(payload))]),
         TextField(decoration:const InputDecoration(labelText:'Trusted HTTPS origin'),onChanged:(v)=>server=v),
         TextField(obscureText:true,autocorrect:false,enableSuggestions:false,
           decoration:const InputDecoration(labelText:'Report token'),onChanged:(v)=>token=v.trim()),
@@ -82,7 +136,7 @@ class _ReportsState extends State<Reports> {
       req.headers.set('Authorization','Bearer $token');
       if (!read) {
         req.headers.contentType=ContentType.json;
-        req.write(jsonEncode({'services':report}));
+        req.write(jsonEncode(payload));
       }
       final response=await req.close();
       if (response.statusCode!=200) {
@@ -94,7 +148,14 @@ class _ReportsState extends State<Reports> {
         };
       }
       final data=jsonDecode(await utf8.decoder.bind(response).join());
-      if (ai) return 'AI hypothesis • verify against logs\n${data["answer"]}';
+      if (ai) {
+        if(mounted){
+          chat.add((question:questions.last,answer:data['answer'] as String));
+          if(chat.length>8) chat.removeAt(0);
+          question.clear();
+        }
+        return '';
+      }
       if (!read) return 'Shared snapshot updated at ${data["updated"]}';
       final items=data['services'] as List;
       return 'Server snapshot • ${data["updated"]}\n'+
@@ -117,6 +178,8 @@ class _ReportsState extends State<Reports> {
     final list=measured;
     final data=summaries;
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(widget.services.length>1) OutlinedButton.icon(
+        onPressed:mapServices,icon:const Icon(Icons.account_tree_outlined),label:const Text('Map dependencies')),
       const Text('Up to 20 checks per service. Pass rate measures sampled checks, not elapsed uptime. P95 excludes connections without a response.'),
       if(list.isEmpty) const Padding(padding:EdgeInsets.symmetric(vertical:20),child:Text('Run a service check to start a report.')),
       for(int i=0;i<list.length;i++) Card(child:Padding(padding:const EdgeInsets.all(16),
@@ -130,6 +193,10 @@ class _ReportsState extends State<Reports> {
           Text(describe(data[i])),
           Text('Latest • ${list[i].rows.first.at.toString().split(".").first}'),
           Text(list[i].drift),
+          TrendCard(list[i]),
+          const SizedBox(height:10),
+          if(list[i].dependencies.isNotEmpty) Text('Depends on → ${list[i].dependencies.join(", ")}'),
+          Text(advice(list[i],widget.services)),
           TextButton.icon(icon:const Icon(Icons.search),label:const Text('Investigate'),
             onPressed:()=>showModalBottomSheet<void>(context:context,isScrollControlled:true,
               builder:(ctx)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(24),
@@ -152,10 +219,25 @@ class _ReportsState extends State<Reports> {
           await Clipboard.setData(ClipboardData(text:report));
           if(mounted) setState(()=>local='Numbered report copied');
         }),
+      if(list.isNotEmpty) FilledButton.icon(onPressed:working?null:export,
+        icon:const Icon(Icons.picture_as_pdf_outlined),label:const Text('Save offline PDF')),
       if(local.isNotEmpty) Text(local),
       const Divider(height:32),
       Text('Optional server',style:Theme.of(context).textTheme.titleMedium),
-      const Text('Only check summaries are sent. Names, URLs and individual observations remain local.'),
+      const Text('Publish or read a snapshot. Ask AI also shares your questions. Never enter credentials in a question.'),
+      if(list.isNotEmpty) ...[
+        const SizedBox(height:12),
+        Text('Investigation chat',style:Theme.of(context).textTheme.titleMedium),
+        for(final turn in chat) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(turn.question,style:const TextStyle(color:Colors.tealAccent)),
+            const Text('AI hypothesis • verify against logs'),
+            SelectableText(turn.answer),
+          ]))),
+        if(chat.isNotEmpty) TextButton(onPressed:working?null:()=>setState(()=>chat.clear()),child:const Text('Clear chat')),
+        TextField(controller:question,maxLength:400,enabled:!working,
+          decoration:const InputDecoration(labelText:'Ask about the numbered services')),
+      ],
       Wrap(spacing:6,children:[
         for(final mode in ['Publish','Read','Ask AI']) TextButton(
           onPressed:working || (mode!='Read' && list.isEmpty) ? null : ()=>exchange(mode),child:Text(mode)),

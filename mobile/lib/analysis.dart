@@ -1,0 +1,96 @@
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'monitor.dart';
+
+List<double> trend(List<bool> outcomes) {
+  final size = (outcomes.length/12).ceil();
+  return [
+    for (int i=0; i<outcomes.length; i+=size)
+      outcomes.skip(i).take(size).where((v)=>!v).length / outcomes.skip(i).take(size).length
+  ];
+}
+
+Set<Service> upstream(Service start,List<Service> fleet) {
+  final found=<Service>{start};
+  final queue=[start];
+  while(queue.isNotEmpty){
+    final item=queue.removeLast();
+    for(final s in fleet){
+      if(item.dependencies.contains(s.url.toString()) && found.add(s)) queue.add(s);
+    }
+  }
+  found.remove(start);
+  return found;
+}
+
+String advice(Service s,List<Service> fleet) {
+  final impacted=upstream(s,fleet).where((x)=>x.open).toList();
+  if(impacted.isNotEmpty) {
+    return 'Check upstream incidents first: ${impacted.map((x)=>x.url.authority).join(", ")}. Compare timestamps before attributing cause.';
+  }
+  if(s.rows.isEmpty || s.open) return s.investigation;
+  if(s.signal!=null) return 'Compare recent response times against normal traffic before scaling.';
+  if(s.outcomes.reversed.take(10).where((v)=>v).length>=3) {
+    return 'Recurring breaches in the last ten checks. Review deploy times and capacity before the next traffic peak.';
+  }
+  return 'Continue sampling. No immediate maintenance signal.';
+}
+
+class TrendCard extends StatelessWidget {
+  final Service service;
+  const TrendCard(this.service,{super.key});
+  @override
+  Widget build(BuildContext context){
+    final bars=trend(service.outcomes);
+    if(bars.isEmpty) return const SizedBox.shrink();
+    final size=(service.outcomes.length/12).ceil();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const SizedBox(height:16),
+      Text('Pass rate • ${service.outcomes.length} checks',style:Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height:8),
+      Row(children:[
+        for(int i=0;i<bars.length;i++) Expanded(child:Tooltip(
+          message:'Checks ${1+i*size}–${((i+1)*size).clamp(1,service.outcomes.length)} • ${(100*bars[i]).round()}% passed',
+          child:Container(height:54,margin:const EdgeInsets.symmetric(horizontal:1),
+            color:const Color(0xff39434e),alignment:Alignment.bottomCenter,
+            child:FractionallySizedBox(widthFactor:1,heightFactor:0.04+bars[i]*0.96,
+              child:ColoredBox(color:bars[i]<1?Colors.orange:Colors.tealAccent))))),
+      ]),
+      Text('Oldest → newest • up to $size checks per bar',style:Theme.of(context).textTheme.bodySmall),
+    ]);
+  }
+}
+
+Future<Uint8List> reliabilityPdf(List<Map<String,dynamic>> summaries) async {
+  final doc=pw.Document(title:'FailureMind reliability report');
+  final now=DateTime.now().toUtc().toIso8601String();
+  doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,margin:const pw.EdgeInsets.all(38),
+    footer:(context)=>pw.Text('FailureMind 0.6    /    ${context.pageNumber}',style:const pw.TextStyle(fontSize:9)),
+    build:(context)=>[
+      pw.Text('FAILUREMIND',style:pw.TextStyle(color:PdfColors.teal800,fontWeight:pw.FontWeight.bold)),
+      pw.SizedBox(height:10),
+      pw.Text('Service reliability',style:pw.TextStyle(fontSize:26,fontWeight:pw.FontWeight.bold)),
+      pw.Text('Generated $now',style:const pw.TextStyle(fontSize:10)),
+      pw.SizedBox(height:18),
+      pw.Text('Up to 20 observations per service. Pass rate describes samples, not elapsed uptime. P95 excludes transport failures. Service numbers match the report screen at export.'),
+      pw.SizedBox(height:12),
+      for(int i=0;i<summaries.length;i++) pdfRow(i+1,summaries[i]),
+      pw.SizedBox(height:16),
+      pw.Text('Breach criteria: no response, HTTP error, or latency of 1500 ms or more. Two consecutive healthy results resolve an incident.'),
+    ]));
+  return doc.save();
+}
+
+pw.Widget pdfRow(int index,Map<String,dynamic> m){
+  final pass=100*(1-m['breaches']/m['checks']);
+  return pw.Container(margin:const pw.EdgeInsets.only(top:8),padding:const pw.EdgeInsets.all(12),
+    color:PdfColors.blueGrey50,child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
+      pw.Text('SERVICE $index     /     ${m["active"]?"OPEN INCIDENT":"NO OPEN INCIDENT"}',
+        style:pw.TextStyle(fontWeight:pw.FontWeight.bold,color:PdfColors.teal900)),
+      pw.SizedBox(height:5),
+      pw.Text('${pass.toStringAsFixed(1)}% passed     ${m["breaches"]} breaches in ${m["checks"]} checks     P95: ${m["p95"]==null?"N/A":"${m["p95"]} ms"}'),
+      pw.Text('Latest result: ${m["last"]==0?"No response":"HTTP ${m["last"]}"}'),
+    ]));
+}

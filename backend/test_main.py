@@ -126,3 +126,26 @@ class Tests(unittest.TestCase):
             self.assertNotIn(token.encode(),host.return_value.request.call_args.args[2])
             response.status=500
             self.assertEqual(client.post(path,json=data,headers=headers).status_code,502)
+
+    def test_chat_scope(self):
+        import secrets
+        import json
+        token = secrets.token_hex(32)
+        headers = {"Authorization":"Bearer "+token}
+        data = {"services":[dict(checks=3,breaches=1,last=200,active=False,p95=200)],
+                "questions":["What failed?", "How should I verify it?"]}
+        with patch.dict(os.environ, FM_REPORT_TOKEN=token, FM_AI_ENDPOINT="https://model.example/chat",
+                        FM_AI_KEY=secrets.token_hex(32),FM_AI_MODEL="test"), patch("http.client.HTTPSConnection") as host:
+            res=host.return_value.getresponse.return_value
+            res.status=200
+            res.read.return_value=b'{"choices":[{"message":{"content":"Check logs"}}]}'
+            path="/api/v1/investigate"
+            self.assertEqual(client.post(path,json=data,headers=headers).status_code,200)
+            body=json.loads(host.return_value.request.call_args.args[2])
+            self.assertEqual(json.loads(body["messages"][-1]["content"]),data)
+            self.assertEqual(client.put("/api/v1/report",json=data,headers=headers).status_code,422)
+            data["questions"]=["x"*401]
+            self.assertEqual(client.post(path,json=data,headers=headers).status_code,422)
+            data["questions"]=["status"]*5
+            self.assertEqual(client.post(path,json=data,headers=headers).status_code,422)
+            self.assertEqual(host.call_count,1)

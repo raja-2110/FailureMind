@@ -57,3 +57,17 @@ jobs:
             mobile/build/app/outputs/flutter-apk/app-debug.apk
             mobile/build/app/outputs/flutter-apk/SHA256SUMS
           if-no-files-found: error
+      - name: Build optimized ARM64 evaluation package
+        run: |
+          cd mobile
+          flutter build apk --release --target-platform android-arm64
+          cd build/app/outputs/flutter-apk
+          mv app-release.apk FailureMind-arm64-evaluation.apk
+          sha256sum FailureMind-arm64-evaluation.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FailureMind-arm64-evaluation
+          path: |
+            mobile/build/app/outputs/flutter-apk/FailureMind-arm64-evaluation.apk
+            mobile/build/app/outputs/flutter-apk/SHA256SUMS
+          if-no-files-found: error

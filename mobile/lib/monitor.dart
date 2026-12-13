@@ -34,6 +34,7 @@ Future<Result> measure(Uri uri) async {
 
 class Service {
   final Uri url;
+  final dependencies = <String>{};
   Service(this.url);
   final rows = <Result>[];
   final events = <String>[];
@@ -69,6 +70,7 @@ class Service {
 extension Evidence on Service {
   String encode() => jsonEncode({
     'url':url.toString(), 'open':open, 'good':good, 'events':events,
+    'dependencies':dependencies.toList(),
     'outcomes':outcomes, 'signal':signal,
     'rows':[for (final r in rows) [r.code,r.ms,r.at.microsecondsSinceEpoch]]
   });
@@ -91,6 +93,7 @@ Service decodeService(String encoded) {
   final s = Service(endpoint(d['url']));
   s.open = d['open'];
   s.good = d['good'];
+  s.dependencies.addAll(((d['dependencies'] ?? []) as List).cast<String>());
   s.events.addAll((d['events'] as List).cast<String>());
   s.outcomes.addAll((d['outcomes'] as List).cast<bool>());
   s.signal = d['signal'];

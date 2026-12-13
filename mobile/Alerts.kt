@@ -8,6 +8,30 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var document: Pair<MethodChannel.Result, ByteArray>? = null
+
+    @Deprecated("Activity result compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        if (requestCode != 604) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val (reply, bytes) = document ?: return
+        document = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            reply.success(false)
+            return
+        }
+        Thread {
+            val saved = runCatching {
+                requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            }.isSuccess
+            runOnUiThread {
+                if (saved) reply.success(true) else reply.error("write","Could not save PDF",null)
+            }
+        }.start()
+    }
     private var pending: MethodChannel.Result? = null
     private fun enabled(): Boolean {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
@@ -22,6 +46,19 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "failuremind/alerts").setMethodCallHandler { call, result ->
             when (call.method) {
+                "exportPdf" -> {
+                    val bytes = call.arguments as? ByteArray
+                    if (bytes == null || document != null) result.error("busy","Export unavailable",null)
+                    else {
+                        document = Pair(result,bytes)
+                        val intent = android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                            .setType("application/pdf")
+                            .putExtra(android.content.Intent.EXTRA_TITLE,"FailureMind-report.pdf")
+                        try { startActivityForResult(intent,604) }
+                        catch (_: Exception) { document = null; result.error("picker","No document picker",null) }
+                    }
+                }
                 "schedule" -> {
                     val urls = call.argument<List<String>>("urls").orEmpty().toSet()
                     val scheduler = getSystemService(JOB_SCHEDULER_SERVICE) as android.app.job.JobScheduler

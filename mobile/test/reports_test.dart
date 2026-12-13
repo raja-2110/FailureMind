@@ -20,6 +20,7 @@ void main() {
     final service=Service(endpoint('https://private.example/health'));
     service.record((code:503,ms:20,at:DateTime.now()));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body:SingleChildScrollView(child:Reports([service])))));
+    await tester.ensureVisible(find.text('Investigate'));
     await tester.tap(find.text('Investigate'));
     await tester.pumpAndSettle();
     expect(find.text('Local investigation'),findsOneWidget);

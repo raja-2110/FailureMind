@@ -1,4 +1,12 @@
-# FailureMind 0.5 • Android developer preview
+# FailureMind 0.6 • Android developer preview
+
+## Version 0.6
+
+- Reports → Map dependencies lets you record which monitored services each endpoint requires. Expand a service and select its upstream dependencies. The links persist locally. Recommendations walk the graph, including indirect links, and prioritize upstream incidents. Co-occurrence does not confirm a cause. Check timestamps before acting.
+- The trend chart shows up to 240 outcomes, oldest first, in up to twelve groups. Long-press a bar to see its pass rate. Groups are based on sample count, not clock time. A minimum bar height makes zero-pass groups visible. The numbered report still uses the latest 20 detailed samples per service.
+- Reports → Save offline PDF opens the Android document picker. Pick a local folder for offline storage. PDFs use service numbers in screen order without URLs, dependency links, questions or raw timestamps. No broad storage permission is required.
+- Ask AI accepts a question of up to 400 characters and shares the latest summaries with up to three previous questions and the current one. Answers are not sent back. Review the payload before confirming each request. Never include private identifiers or secrets. The screen keeps up to eight turns in memory. Clear chat before changing servers or service order. Local investigation, history, PDF export and recommendations work without an AI account.
+- The ARM64 evaluation package uses Flutter release optimizations and the generated template's temporary test signing key. It is intended for testing HTTPS services, not store distribution. The debug APK supports USB development. CI signing keys can change between builds. Preserve needed reports before uninstalling an older build because uninstalling deletes local history.
 
 ## Version 0.5
 
@@ -10,8 +18,8 @@ Choose Investigate for local guidance with recent observations. Copy numbered re
 
 - Run the updated backend behind a trusted HTTPS proxy with request limits. Set a separate random FM_REPORT_TOKEN of at least 32 characters in the server secret manager. Limit access to trusted operators. Anyone with this token can read and replace the single shared report and request AI when enabled. Apply rate and cost limits before enabling AI.
 - In Reports, Publish replaces the shared summary. Read displays it without importing endpoints. Ordering follows the measured services on the publishing phone and can change. This is manual snapshot sharing. Only the latest report is retained. Removing a local service does not erase the shared snapshot.
-- Ask AI sends the displayed numeric summaries and incident flags through your server to an optional chat completions provider. Configure FM_AI_ENDPOINT with the full HTTPS chat completions URL, FM_AI_MODEL and FM_AI_KEY on the server only. A request can incur provider charges. No model runs by default. Check the suggested hypothesis against real logs before acting.
-- The mobile report sends no service names, raw URLs, individual timestamps or viewer tokens. Review the payload in the dialog. Keep credentials out of source control.
+- Ask AI sends the displayed numeric summaries and incident flags through your server to an optional chat completions provider. Configure FM_AI_ENDPOINT with the full HTTPS chat completions URL, FM_AI_MODEL and FM_AI_KEY on the server only. A request can incur provider charges. Chat also sends up to four questions. No model runs by default. Check the suggested hypothesis against real logs before acting.
+- The automatic summary includes no service names, raw URLs, individual timestamps or viewer tokens. Review the payload in the dialog. Keep credentials out of source control.
 
 ### Build verification
 

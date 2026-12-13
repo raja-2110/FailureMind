@@ -231,7 +231,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         ],
         TextButton.icon(icon: const Icon(Icons.delete_outline), label: const Text('Remove service'),
           onPressed: () async {
-            setState(() { services.remove(s); if (services.isEmpty) live = false; });
+            setState(() { services.remove(s); for (final other in services) { other.dependencies.remove(s.url.toString()); } if (services.isEmpty) live = false; });
             schedule();
             if (background) await syncJob();
             await save();
@@ -295,7 +295,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           for (final s in services) for (final event in s.events)
             Card(child: ListTile(title: Text(s.url.toString()), subtitle: Text(event))),
         ],
-        if (page == 3) Reports(services),
+        if (page == 3) Reports(services, save: save),
         if (page == 2) ...[
           SwitchListTile(title: const Text('Background checks'),
             subtitle: const Text('All saved services • Android schedules about every 15 minutes or later. Uses network and battery.'),
