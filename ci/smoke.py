@@ -45,6 +45,12 @@ def tap(label):
     x,y,r,b=map(int,re.findall(r"\d+",node.get("bounds")))
     adb("shell","input","tap",str((x+r)//2),str((y+b)//2))
 
+tap("View insights")
+find("Personal baseline")
+find("Network diagnostics")
+find("Battery outlook")
+capture("insights")
+adb("shell","input","keyevent","4")
 tap("Save device history")
 find("Device trends")
 find("1 of 120")

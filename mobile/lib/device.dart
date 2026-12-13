@@ -1,3 +1,4 @@
+import 'insights.dart';
 import 'dart:async';
 import 'history.dart';
 import 'package:flutter/material.dart';
@@ -112,6 +113,10 @@ class _DevicePanelState extends State<DevicePanel> with WidgetsBindingObserver {
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       const Text('Local snapshot • Device readings stay on this phone.'),
       const SizedBox(height:12),
+      if(d!=null) OutlinedButton.icon(icon:const Icon(Icons.auto_graph),
+        label:const Text('View insights'),
+        onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Insights(
+          d,List<Sample>.of(widget.history?.rows??<Sample>[]))))),
       if(widget.history!=null) SwitchListTile(contentPadding:EdgeInsets.zero,
         title:const Text('Save device history'),value:widget.history!.enabled,
         subtitle:const Text('Every 5 minutes while this tab is open. Turning off clears saved snapshots.'),

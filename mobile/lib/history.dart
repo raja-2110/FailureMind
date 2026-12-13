@@ -9,7 +9,7 @@ Sample summarize(Sample d, DateTime time) {
     (100*(1-(d[free] as num)/(d[total] as num))).clamp(0,100).toDouble():0;
   return {'time':time.millisecondsSinceEpoch,'Battery':d['battery'],'plugged':d['plugged'],
     'RAM':used('ram','available'),'Storage':used('disk','free'),'CPU':d['cpu'],
-    'low':d['low']==true};
+    'free':d['free'],'disk':d['disk'],'temperature':d['temperature'],'low':d['low']==true};
 }
 
 double? drain(List<Sample> history) {

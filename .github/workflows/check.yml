@@ -63,6 +63,9 @@ jobs:
           flutter build apk --release --target-platform android-arm64
           cd build/app/outputs/flutter-apk
           mv app-release.apk FailureMind-arm64-evaluation.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose FailureMind-arm64-evaluation.apk
+          unzip -tq FailureMind-arm64-evaluation.apk
           sha256sum FailureMind-arm64-evaluation.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:

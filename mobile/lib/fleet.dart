@@ -64,6 +64,13 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
 
   SharedPreferences? prefs;
   int page = 0;
+  int startTab = 0;
+  final pinned=<String>{};
+  Future<void> pin(Service s) async {
+    final key=s.url.toString();
+    setState((){if(!pinned.remove(key)) pinned.add(key);});
+    if(await prefs?.setStringList('pinned',pinned.toList())!=true) notify('Could not save pins.');
+  }
   DeviceHistory? historyLog;
   DateTime seen=DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -133,6 +140,10 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   Future<void> restore() async {
     try {
       prefs = await SharedPreferences.getInstance();
+      startTab=prefs!.getInt('startTab')??0;
+      if(![0,1,3,4].contains(startTab)) startTab=0;
+      page=startTab;
+      pinned.addAll(prefs!.getStringList('pinned')??[]);
       historyLog=DeviceHistory(prefs!);
       seen=DateTime.fromMillisecondsSinceEpoch(prefs!.getInt('lastSeen')??0);
       interval = prefs!.getInt('interval') ?? 30;
@@ -266,7 +277,9 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     final peak = s.rows.fold<int>(1, (a,b) => a > b.ms ? a : b.ms);
     final color = latest == null ? Colors.grey : s.priority==3 ? Colors.redAccent : s.open ? Colors.orange : Colors.tealAccent;
     return Card(key:ValueKey(s.url),child: ExpansionTile(
-      leading: Icon(s.open ? Icons.warning_amber : Icons.sensors, color: color),
+      leading: IconButton(tooltip:pinned.contains(s.url.toString())?'Unpin service':'Pin service',
+        icon: Icon(pinned.contains(s.url.toString())?Icons.push_pin:Icons.push_pin_outlined,color:color),
+        onPressed:()=>pin(s)),
       title: Text(s.url.authority, overflow: TextOverflow.ellipsis),
       subtitle: Text(latest == null ? 'Not checked' :
         '${s.open ? s.severity : "Last check OK"} • ${latest.code == 0 ? "Unreachable" : "HTTP ${latest.code}"}\n${latest.ms} ms • ${latest.at.toString().split(".").first}'),
@@ -296,6 +309,8 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         ],
         TextButton.icon(icon: const Icon(Icons.delete_outline), label: const Text('Remove service'),
           onPressed: () async {
+            if(pinned.contains(s.url.toString())) await pin(s);
+            if(!mounted) return;
             setState(() { services.remove(s); for (final other in services) { other.dependencies.remove(s.url.toString()); } if (services.isEmpty) live = false; });
             schedule();
             if (background) await syncJob();
@@ -310,7 +325,13 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     final checks = services.expand((s) => s.rows).toList();
     final failures = services.fold<int>(0,(sum,s)=>sum+s.breaches);
     final pass = checks.isEmpty ? null : 1-failures/checks.length;
-    final ordered = services.toList()..sort((a,b)=>b.priority.compareTo(a.priority));
+    final ordered = services.toList()..sort((a,b){
+      final rank=b.priority.compareTo(a.priority);
+      if(rank!=0) return rank;
+      final aPin=pinned.contains(a.url.toString()), bPin=pinned.contains(b.url.toString());
+      if(aPin!=bPin) return aPin?-1:1;
+      return services.indexOf(a).compareTo(services.indexOf(b));
+    });
     final count = services.where((s) => s.open).length;
     return Scaffold(
       appBar: AppBar(title: const Text('FailureMind',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:-0.6)),
@@ -399,6 +420,14 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
               await prefs?.setBool('criticalOnly',v);
               if(background) await syncJob();
             }),
+          ListTile(title:const Text('Start screen'),trailing:DropdownButton<int>(
+            value:startTab,items:[for(final i in [0,1,3,4]) DropdownMenuItem(value:i,
+              child:Text(['Services','Incidents','','Reports','Device'][i]))],
+            onChanged:(v) async {
+              if(v==null) return;
+              setState(()=>startTab=v);
+              if(await prefs?.setInt('startTab',v)!=true) notify('Could not save start screen.');
+            })),
           ListTile(title:const Text('Live check interval'),trailing:DropdownButton<int>(
             value:interval,items:[for(final n in [15,30,60,120]) DropdownMenuItem(value:n,child:Text('$n sec'))],
             onChanged:(v) async {

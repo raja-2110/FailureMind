@@ -1,4 +1,12 @@
-# FailureMind 0.8 • Android developer preview
+# FailureMind 0.9 • Android developer preview
+
+## Version 0.9
+
+- Device → View insights shows a local assessment of the last snapshot. No new permissions or third-party probes are used. Network type, validation, metering and captive portal flags come from Android. Validation cannot prove an individual service is reachable. Network details are excluded from history.
+- With optional history enabled, the app compares RAM and FailureMind CPU with 12–40 earlier samples spaced at least a minute apart. It scales RAM by 10 percentage points and process CPU by 25. The score is the mean Euclidean distance to the three nearest neighbours. An alert requires a score greater than both 1 and the 95th percentile of leave-one-out reference scores. This experimental anomaly detector has no external device-fault validation. Startup activity and changing workloads can affect readings.
+- Saved history now includes battery temperature and free/total bytes. Battery outlook extrapolates the recent drain to 20% charge only during a qualifying decline. Storage change compares free space across retained readings with matching volume capacity. Available space may change with Android reservations and caches. No personal files are inspected.
+- Choose Settings → Start screen to set the startup tab. Pin services using the pin icon. Severity takes precedence, then pins, then original service order.
+- Evaluation APK builds run signature and archive checks. The release manifest disables cleartext. Use the debug APK for USB. These checks do not establish a long-lived signing identity. Production distribution still needs owner-managed signing and physical-device validation.
 
 ## Version 0.8
 

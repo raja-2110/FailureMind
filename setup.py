@@ -70,3 +70,10 @@ for folder in ("values","values-night"):
  <item name="android:windowBackground">@drawable/fm_launch</item>
  </style></resources>''')
 manifest.write_text(manifest.read_text(encoding="utf8").replace("@mipmap/ic_launcher","@drawable/fm_mark").replace('android:label="failuremind"','android:label="FailureMind"'), encoding="utf8")
+
+# Restrict release traffic to TLS. Keep the debug USB workflow separate.
+release = android / "app/src/release"
+release.mkdir(parents=True, exist_ok=True)
+(release / "AndroidManifest.xml").write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="false"/>
+</manifest>""", encoding="utf8")

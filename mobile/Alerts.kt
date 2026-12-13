@@ -60,7 +60,31 @@ class MainActivity : FlutterActivity() {
                             val level = battery?.getIntExtra("level",-1) ?: -1
                             val scale = battery?.getIntExtra("scale",0) ?: 0
                             val temp = battery?.getIntExtra("temperature",-999) ?: -999
+                            val network = runCatching {
+                                val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                                val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+                                val kind = when {
+                                    caps == null -> "Offline"
+                                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+                                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+                                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                                    else -> "Other"
+                                }
+                                mapOf("kind" to kind, "metered" to cm.isActiveNetworkMetered,
+                                    "portal" to (caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)==true),
+                                    "validated" to (caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true))
+                            }.getOrNull()
+                            val power = getSystemService(POWER_SERVICE) as android.os.PowerManager
+                            val status = when(battery?.getIntExtra("status",-1)) {
+                                android.os.BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+                                android.os.BatteryManager.BATTERY_STATUS_FULL -> "Full"
+                                android.os.BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
+                                android.os.BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
+                                else -> "Unknown"
+                            }
                             result.success(mapOf(
+                                "network" to network, "powerSaver" to power.isPowerSaveMode, "status" to status,
                                 "cpu" to cpu, "cores" to Runtime.getRuntime().availableProcessors(),
                                 "ram" to memory.totalMem, "available" to memory.availMem,
                                 "low" to memory.lowMemory, "disk" to disk.totalBytes,
