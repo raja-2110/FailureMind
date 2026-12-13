@@ -10,7 +10,7 @@ class Tests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        env = patch.dict(os.environ, LOCAL_DB=folder.name+"/test.db", DATABASE_URL="")
+        env = patch.dict(os.environ, LOCAL_DB=folder.name+"/test.db", DATABASE_URL="", FM_VIEW_TOKEN="", FM_INGEST_TOKEN="")
         env.start()
         self.addCleanup(env.stop)
 
@@ -53,3 +53,15 @@ class Tests(unittest.TestCase):
             self.assertIsNotNone(events()[0]["closed"])
             send(500,2)
             self.assertEqual(len(events()),2)
+
+    def test_viewer(self):
+        import secrets
+        token = secrets.token_hex(32)
+        with patch.dict(os.environ, FM_VIEW_TOKEN=token, FM_OPERATOR="Test viewer"):
+            self.assertEqual(client.post("/api/v1/check").status_code, 401)
+            headers = {"Authorization": "Bearer " + token}
+            response = client.post("/api/v1/check", headers=headers)
+            self.assertEqual(response.json()["operator"], "Test viewer")
+            self.assertNotIn(token, response.text)
+            self.assertEqual(client.post("/api/v1/telemetry", headers=headers,
+                                         json={"status":200,"ms":10}).status_code, 401)

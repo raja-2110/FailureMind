@@ -1,3 +1,4 @@
+import 'fleet.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -5,14 +6,17 @@ import 'package:flutter/material.dart';
 
 typedef Metric = ({int status, double ms, DateTime time});
 typedef Incident = ({String reason, DateTime opened, DateTime? closed});
-typedef Reading = ({List<Metric> samples, List<Incident> events, String engine, List<({DateTime time, double ms})> history});
-const server = 'http://127.0.0.1:8000';
+typedef Reading = ({List<Metric> samples, List<Incident> events, String engine, String operatorName, List<({DateTime time, double ms})> history});
 
-Future<Reading> probe() async {
+
+Future<Reading> probe(String server, String token) async {
   final client = HttpClient();
   Future<Reading> fetch() async {
     final request = await client.postUrl(Uri.parse('$server/api/v1/check'));
+    request.followRedirects = false;
+    if (token.isNotEmpty) request.headers.set('Authorization', 'Bearer $token');
     final response = await request.close();
+    if (response.statusCode == 401 || response.statusCode == 403) throw const AccessDenied();
     if (response.statusCode == 503) throw const HttpException('Database unavailable');
     if (response.statusCode != 200) throw const FormatException();
     final data = jsonDecode(await utf8.decoder.bind(response).join());
@@ -32,7 +36,7 @@ Future<Reading> probe() async {
         (reason: r['reason'] as String, opened: DateTime.parse(r['opened']).toLocal(),
          closed: r['closed'] == null ? null : DateTime.parse(r['closed']).toLocal())
     ];
-    return (samples: samples, events: events, engine: data['engine'] as String, history: history);
+    return (operatorName: data["operator"] as String? ?? "Local", samples: samples, events: events, engine: data['engine'] as String, history: history);
   }
   try {
     return await fetch().timeout(const Duration(seconds: 7));
@@ -41,24 +45,28 @@ Future<Reading> probe() async {
   }
 }
 
+class AccessDenied implements Exception { const AccessDenied(); }
+
 void main() => runApp(const FailureMind());
 
 class FailureMind extends StatelessWidget {
-  final Future<Reading> Function() load;
-  const FailureMind({super.key, this.load = probe});
+  final Future<Reading> Function()? load;
+  const FailureMind({super.key, this.load});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData(colorScheme: ColorScheme.fromSeed(
       seedColor: const Color(0xff52e1bd), brightness: Brightness.dark)),
-    home: Dashboard(load),
+    home: load != null ? Dashboard(load!) : Fleet((server,token) =>
+      Dashboard(() => probe(server, token), origin: server)),
   );
 }
 
 class Dashboard extends StatefulWidget {
   final Future<Reading> Function() load;
-  const Dashboard(this.load, {super.key});
+  final String origin;
+  const Dashboard(this.load, {super.key, this.origin = 'Local'});
   @override
   State<Dashboard> createState() => _DashboardState();
 }
@@ -92,7 +100,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final rows = data.samples;
     if (rows.isEmpty) {
       return [const ListTile(title: Text('Waiting for telemetry'),
-        subtitle: Text('Start backend/demo.py on the connected computer.'))];
+        subtitle: Text('Waiting for the server to receive a sample.'))];
     }
     final last = rows.first;
     final stale = DateTime.now().difference(last.time).inSeconds > 20;
@@ -138,10 +146,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     setState(() {busy = true; error = null;});
     try {
       reading = await widget.load().timeout(const Duration(seconds: 8));
+     } on AccessDenied {
+      error = 'Access denied. Go back and check the viewer token.';
     } on HttpException {
       error = 'Database unavailable. Check the database and try again.';
     } catch (_) {
-      error = 'Check failed. Verify the API and USB connection, then retry.';
+      error = 'Check failed. Verify the server address and connection, then retry.';
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -153,7 +163,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     final accent = error == null ? theme.colorScheme.primary : theme.colorScheme.error;
     return Scaffold(
-      appBar: AppBar(title: const Text('FailureMind'), leading: Icon(Icons.monitor_heart_outlined, color: accent)),
+      appBar: AppBar(title: const Text('FailureMind'), automaticallyImplyLeading: true),
       body: SafeArea(child: RefreshIndicator(onRefresh: refresh, child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
@@ -200,7 +210,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           FilledButton.icon(onPressed: busy ? null : refresh, icon: const Icon(Icons.refresh),
             label: Text(busy ? 'Checking…' : error == null ? 'Run check' : 'Retry')),
           const SizedBox(height: 18),
-          const Text('Local development • USB\nHistory records database checks. '),
+          Text('${widget.origin} • ${data?.operatorName ?? "Disconnected"}'),
         ],
       ))),
       bottomNavigationBar: NavigationBar(selectedIndex: page, onDestinationSelected: (i) => setState(() => page = i),

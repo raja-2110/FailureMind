@@ -7,7 +7,7 @@ void main() {
     var attempts = 0;
     await tester.pumpWidget(FailureMind(load: () async {
       if (++attempts == 1) throw const FormatException();
-      return (samples: <Metric>[(time: DateTime.now(), ms: 550.0, status: 200)],
+      return (operatorName: 'Test', samples: <Metric>[(time: DateTime.now(), ms: 550.0, status: 200)],
         events: <Incident>[(opened: DateTime.now(), reason: 'slow', closed: null)], engine: 'SQLite', history: [(time: DateTime(2026), ms: 4.5)]);
     }));
     await tester.pumpAndSettle();

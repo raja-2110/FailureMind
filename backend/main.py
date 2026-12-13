@@ -2,9 +2,10 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 from time import perf_counter
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header, Request
+from hmac import compare_digest
 
-app = FastAPI(title="FailureMind", version="0.2.0")
+app = FastAPI(title="FailureMind", version="0.3.0")
 
 
 def connect():
@@ -20,7 +21,14 @@ def health():
 
 
 @app.post("/api/v1/check")
-def check():
+def check(request: Request, authorization: str = Header(default="")):
+    token = os.getenv("FM_VIEW_TOKEN", "")
+    local = request.client and request.client.host in {"127.0.0.1", "::1", "testclient"}
+    if token:
+        if len(token) < 32 or not compare_digest(authorization.encode(), f"Bearer {token}".encode()):
+            raise HTTPException(401, "Invalid viewer credentials")
+    elif not local and os.getenv("FM_LOCAL_DOCKER") != "1":
+        raise HTTPException(403, "Configure viewer access")
     start = perf_counter()
     try:
         db = connect()
@@ -39,12 +47,10 @@ def check():
             db.close()
     except Exception as exc:
         raise HTTPException(503, "Database check failed") from exc
-    return {"monitoring": monitoring, "status": "ok", "engine": "PostgreSQL" if os.getenv("DATABASE_URL") else "SQLite",
+    return {"operator": os.getenv("FM_OPERATOR", "Operator") if token else "Local", "monitoring": monitoring, "status": "ok", "engine": "PostgreSQL" if os.getenv("DATABASE_URL") else "SQLite",
             "history": [{"time": t, "ms": ms} for t, ms in rows]}
 
 
-from hmac import compare_digest
-from fastapi import Header
 from pydantic import BaseModel, ConfigDict, Field
 
 

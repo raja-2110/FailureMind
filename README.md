@@ -1,4 +1,21 @@
-# FailureMind 0.2 • Android developer preview
+# FailureMind 0.3 • Android developer preview
+
+## Phone only
+
+Install the debug APK from the latest successful Actions run. When upgrading between CI builds, Android may reject a different debug signing key. Uninstalling the old app clears its local settings. Use a test device or back up any needed information first.
+
+1. Open Services and add a read-only HTTPS health URL you are authorized to monitor. Avoid paths containing secrets. The phone saves up to eight URLs in local preferences. Adding a service checks all configured services once. Launching the app restores them idle.
+2. Tap Check all or enable Live checks for 30-second foreground polling. Expand a card for the last five results and a 20-check chart. The phone times GET response headers, follows no redirects and discards the body. A redirect counts as reachable. Failures include device connectivity problems.
+3. In Connections, enable Device alerts if desired. Android may request notification permission. Only the hostname and transition details appear in local notifications. Live checks pause outside the app. Results, alert preferences and incidents reset on restart.
+4. Direct checks open an incident on transport failure, HTTP 4xx/5xx or latency at least 1500 ms. Two successful checks below that threshold resolve it. A separate statistical warning requires five prior HTTP 2xx/3xx results and a latency exceeding both 3x their median and the median plus 200 ms. This is an explanatory heuristic, with no trained model.
+
+## Optional server
+
+Connections also opens the previous USB dashboard or an HTTPS FailureMind server. Start with a private deployment behind a trusted TLS proxy. Provide FM_VIEW_TOKEN as a random 32-byte hex value through the host secret manager, set FM_OPERATOR to a display name and use a distinct FM_INGEST_TOKEN. Use a persistent PostgreSQL database. Never expose the local development Compose configuration or set FM_LOCAL_DOCKER on a public host. Configure the proxy to rate limit requests and avoid logging authorization headers. Keep the backend private unless access checks have been verified.
+
+Enter only the trusted HTTPS origin and viewer token on the phone. The app keeps the token in memory for the route and disables redirects. Going back leaves the viewer session. Rotate the server token to revoke it. This is one operator per deployment with shared visibility, without multi-tenant accounts, hosted infrastructure or cloud push delivery.
+
+## USB dashboard and demo
 
 The dashboard shows database checks and a single local HTTP demo service. Enable Live updates to poll every five seconds in the foreground. A sample at or above 500 ms or HTTP 5xx opens one incident. Two consecutive non-5xx responses below 500 ms close it. A 20-second gap is marked stale on the next refresh. The chart shows up to 20 samples with the newest at right. Orange marks a threshold breach. Server storage keeps 200 samples and 100 incidents. This is rule-based monitoring.
 
@@ -22,7 +39,7 @@ Connect Android as below. With Live updates on, run the next command in the orig
 python backend/demo.py
 ~~~
 
-Stop the background API with Stop-Process -Id $api.Id when finished. Only ingestion requires a token. Reads are local and unauthenticated. Keep ports bound to loopback. No phone data, production credentials or cloud access are needed.
+Stop the background API with Stop-Process -Id $api.Id when finished. Ingestion requires a token. Local demo reads are unauthenticated by default. Keep ports bound to loopback. No phone data, production credentials or cloud access are needed.
 
 ## Windows quick start
 
@@ -62,10 +79,3 @@ Check that a timestamp appears. Tap Run check and open History. Stop the API and
 
 Check Actions for the FailureMind workflow. A successful Android job provides a debug APK under Artifacts. It still requires the local API and USB tunnel. No redistribution license selected.
 
-## Next milestones
-
-1. Verify on physical Android and automate reconnect and timeout tests. Pin the validated Flutter version and dependency lockfile.
-2. Add HTTPS, authentication, scoped roles and per-project isolation before remote access.
-3. Expand beyond the local demo with scoped service identities and per-service baselines.
-4. Add opt-in notifications with incident deep links. Test permission denial and offline recovery.
-5. Evaluate forecast accuracy on held-out data before showing scores. Link investigations to evidence. Keep production changes disabled until approval and audit controls are tested.

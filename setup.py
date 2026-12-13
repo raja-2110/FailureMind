@@ -20,3 +20,13 @@ if not android.exists():
         main = source / "app/src/main/AndroidManifest.xml"
         main.write_text(main.read_text(encoding="utf8").replace('android:label="failuremind"', 'android:label="FailureMind"'), encoding="utf8")
         shutil.copytree(source, android)
+
+activity = android / "app/src/main/kotlin/dev/failuremind/failuremind/MainActivity.kt"
+shutil.copyfile(root / "Alerts.kt", activity)
+manifest = android / "app/src/main/AndroidManifest.xml"
+text = manifest.read_text(encoding="utf8")
+if "android.permission.POST_NOTIFICATIONS" not in text:
+    text = text.replace("<application", '''<uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <application android:allowBackup="false"''', 1)
+manifest.write_text(text, encoding="utf8")
