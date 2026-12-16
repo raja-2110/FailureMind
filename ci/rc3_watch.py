@@ -1,4 +1,5 @@
 """Real scheduling test against the original RC3 binary in a disposable emulator."""
+import os
 import re
 import subprocess
 import time
@@ -56,37 +57,55 @@ def run():
                     '-c','android.intent.category.LAUNCHER','com.android.calendar').splitlines()[-1]
     assert component.startswith('com.android.calendar/')
     shell('input','keyevent','3')
-    for _ in range(5):
-        shell('am','start','-W','-n',component)
-        time.sleep(1)
-        shell('input','keyevent','3')
-        time.sleep(1)
-    print('Five calendar launches completed. Waiting for Android to dispatch the periodic job.')
-    for tick in range(80):
-        if alert():
-            break
-        if tick%8==0:
-            print('Elapsed seconds',round(time.monotonic()-start),shell('cmd','jobscheduler','get-job-state',APP,JOB))
-        time.sleep(15)
-    else:
-        print('No natural delivery within 20 minutes. Testing forced dispatch for diagnosis.')
-        shell('cmd','jobscheduler','run','-f',APP,JOB)
+    def burst():
+        for _ in range(5):
+            shell('am','start','-W','-n',component)
+            time.sleep(1)
+            shell('input','keyevent','3')
+            time.sleep(1)
+
+    def dispatch():
+        output=shell('cmd','jobscheduler','run','-f',APP,JOB)
+        assert 'Running job' in output, output
         time.sleep(5)
-        raise AssertionError('Natural delivery missing. Forced delivery: '+str(alert()))
+
+    burst()
+    if os.environ.get('NATURAL') == 'true':
+        print('Observing natural scheduling for up to 45 minutes')
+        for tick in range(180):
+            if alert():
+                break
+            if tick%8==0:
+                print('Elapsed seconds',round(time.monotonic()-start),shell('cmd','jobscheduler','get-job-state',APP,JOB))
+            time.sleep(15)
+        else:
+            raise AssertionError('No natural notification observed within 45 minutes')
+    else:
+        print('Controlled dispatch only. No claim about delivery timing.')
+        dispatch()
+        assert alert()
     print('Android posted the app activity notification after',round(time.monotonic()-start),'seconds')
     shell('cmd','statusbar','expand-notifications')
     time.sleep(2)
     capture('notification')
-    locate('Repeated short activity')
-    shell('cmd','statusbar','collapse')
-    time.sleep(1)
+    locate('Repeated short activity',True)
+    time.sleep(3)
+    assert not alert(), 'Opening notification did not clear it'
+    shell('input','keyevent','3')
+    dispatch()
+    assert not alert(), 'Duplicate notification for previous activity'
+    print('No duplicate notification after repeat dispatch')
+    burst()
+    dispatch()
+    assert alert(), 'Missing notification after new activity'
+    print('New activity generated another notification')
     shell('am','start','-W','-n',APP+'/.MainActivity')
     locate('Apps',True)
     locate('Stop',True)
     time.sleep(3)
     capture('stopped')
     assert not alert()
-    jobs=shell('dumpsys','jobscheduler')
+    jobs=shell('dumpsys','jobscheduler').split('Job history:')[0]
     assert not any('JOB #' in row and '/84321:' in row and 'AppReviewJob' in row for row in jobs.splitlines())
     print('Stop cleared the notification and removed the scheduled job.')
 

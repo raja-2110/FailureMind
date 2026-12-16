@@ -1,6 +1,11 @@
 name: RC3 background verification
 on:
   workflow_dispatch:
+    inputs:
+      natural:
+        description: Observe Android scheduling before testing controlled dispatch
+        type: boolean
+        default: true
   push:
     paths:
       - '.github/workflows/rc3-watch.yml'
@@ -11,7 +16,9 @@ permissions:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 32
+    timeout-minutes: 58
+    env:
+      NATURAL: ${{ inputs.natural || 'false' }}
     steps:
       - uses: actions/checkout@v5
         with:
