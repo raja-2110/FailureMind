@@ -1,0 +1,39 @@
+name: RC3 background verification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/rc3-watch.yml'
+      - 'ci/rc3_watch.py'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49765997750
+          github-token: ${{ github.token }}
+          name: FailureMind-RC3
+          path: apk
+      - name: Match the exact APK distributed to testers
+        run: echo "4a697d8c65fb02b08220007d6ffa89f56c11f37e849d3c0155cc78c58d64f311  apk/FailureMind-RC3.apk" | sha256sum -c -
+      - run: sudo chown "$(id -un)" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 -u ci/rc3_watch.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Watch-evidence
+          path: '*.png'
