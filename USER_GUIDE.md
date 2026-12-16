@@ -1,10 +1,18 @@
-# FailureMind 1.0 RC2 | Android guide
+# FailureMind 1.0 RC3 | Android guide
+
+## Application reliability
+
+Open Apps to view FailureMind crashes, native failures, ANRs and low-memory exits retained by Android 11+. Force stops are excluded. Expand a record for suggestions and the closest preceding device sample within five minutes, if available. Read a crash report accepts one redacted Android report at a time. It recognizes common exception signatures locally without saving the text.
+
+Choose a launcher app and optionally grant Usage Access. Android exposes broad usage metadata. FailureMind filters it locally for the selected package. An activity paused within five seconds counts as short. Three such events in ten minutes trigger a review flag, including normal navigation. This cannot establish termination, diagnose another app or predict a future crash. The dashboard reviews 24 hours and shows the latest 20 events.
+
+Watch for repeated activity enables Android scheduled checks for one package. Notification permission is required. These alerts are independent of service alerts and may be delayed or suppressed by Android. Stop removes the package and time marker. Revoke Usage Access separately in Android settings. App activity stays out of service exports and AI requests.
 
 Tap the heartbeat icon at the top left to open Phone check. Wait for seven results. Offline is a valid network status. If a reading is unavailable, tap Run again. Copy results lets you share a summary manually. The sample PDF stays in memory and the temporary settings entry is removed.
 
 ## Install
 
-Download the ARM64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-arm64-evaluation.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
+Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC3.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
 
 This evaluation APK uses temporary signing. Android may reject an update from a different signing key. Before removing an old installation, export any needed reports. Uninstalling erases app data and reports cannot restore monitoring history. A physical phone upgrade has not been verified.
 

@@ -47,31 +47,21 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
-          flutter build apk --debug
-          cd build/app/outputs/flutter-apk
-          sha256sum app-debug.apk > SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FailureMind-debug
-          path: |
-            mobile/build/app/outputs/flutter-apk/app-debug.apk
-            mobile/build/app/outputs/flutter-apk/SHA256SUMS
-          if-no-files-found: error
-      - name: Build optimized ARM64 evaluation package
+      - name: Build optimized ARM64 and x64 evaluation package
         run: |
           cd mobile
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release --target-platform android-arm64,android-x64
           cd build/app/outputs/flutter-apk
-          mv app-release.apk FailureMind-arm64-evaluation.apk
+          mv app-release.apk FailureMind-RC3.apk
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$tools" verify --verbose FailureMind-arm64-evaluation.apk
-          unzip -tq FailureMind-arm64-evaluation.apk
-          sha256sum FailureMind-arm64-evaluation.apk > SHA256SUMS
+          "$tools" verify --verbose FailureMind-RC3.apk
+          unzip -tq FailureMind-RC3.apk
+          sha256sum FailureMind-RC3.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: FailureMind-arm64-evaluation
+          name: FailureMind-RC3
           path: |
-            mobile/build/app/outputs/flutter-apk/FailureMind-arm64-evaluation.apk
+            mobile/build/app/outputs/flutter-apk/FailureMind-RC3.apk
             mobile/build/app/outputs/flutter-apk/SHA256SUMS
           if-no-files-found: error
   emulator:
@@ -82,7 +72,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
-          name: FailureMind-debug
+          name: FailureMind-RC3
           path: apk
       - run: cd apk && sha256sum -c SHA256SUMS
       - name: Allow the runner user to access the emulator accelerator
@@ -108,7 +98,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: FailureMind-arm64-evaluation
+          name: FailureMind-RC3
           path: bundle
       - name: Verify and package the candidate
         run: |
@@ -120,22 +110,22 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: FailureMind-1.0.0-rc.2
+          name: FailureMind-1.0.0-rc.3
           path: bundle/
           if-no-files-found: error
   draft:
     needs: bundle
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Package FailureMind 1.0 RC2 for private evaluation'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Package FailureMind 1.0 RC3 for private evaluation'
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: FailureMind-1.0.0-rc.2
+          name: FailureMind-1.0.0-rc.3
       - name: Prepare private draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          gh release create v1.0.0-rc.2 --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "FailureMind 1.0 RC2" --notes-file RELEASE_NOTES.md FailureMind-arm64-evaluation.apk SHA256SUMS USER_GUIDE.md RELEASE_NOTES.md SOURCE_COMMIT
+          gh release create v1.0.0-rc.3 --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "FailureMind 1.0 RC3" --notes-file RELEASE_NOTES.md FailureMind-RC3.apk SHA256SUMS USER_GUIDE.md RELEASE_NOTES.md SOURCE_COMMIT

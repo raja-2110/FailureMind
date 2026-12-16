@@ -1,3 +1,4 @@
+import 'app_review.dart';
 import 'phone_check.dart';
 import 'history.dart';
 import 'inbox.dart';
@@ -147,7 +148,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     try {
       prefs = await SharedPreferences.getInstance();
       startTab=prefs!.getInt('startTab')??0;
-      if(![0,1,3,4].contains(startTab)) startTab=0;
+      if(![0,1,3,4,5].contains(startTab)) startTab=0;
       page=startTab;
       pinned.addAll(prefs!.getStringList('pinned')??[]);
       historyLog=DeviceHistory(prefs!);
@@ -360,7 +361,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           IconButton(tooltip:'Quick start',icon:const Icon(Icons.help_outline),
           onPressed:()=>setState((){page=0;welcome=true;}))]),
       body: SafeArea(child: ListView(key:ValueKey(page),padding: const EdgeInsets.all(18), children: [
-        Text(['Services','Incidents','Settings','Reports','Device health'][page], style: Theme.of(context).textTheme.headlineLarge),
+        Text(['Services','Incidents','Settings','Reports','Device health','App reliability'][page], style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 16),
         if (!ready || busy) const LinearProgressIndicator(),
         if (page == 0) ...[
@@ -421,6 +422,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
                 color:event.startsWith('Recovered')?Colors.tealAccent:Colors.amber),title:Text(event))),
           ],
         ],
+        if(page==5 && ready) AppReview(historyLog),
         if(page==4 && ready) DevicePanel(history:historyLog),
         if (page == 3) Reports(services, save: save),
         if (page == 2) ...[
@@ -446,8 +448,8 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
               if(background) await syncJob();
             }),
           ListTile(title:const Text('Start screen'),trailing:DropdownButton<int>(
-            value:startTab,items:[for(final i in [0,1,3,4]) DropdownMenuItem(value:i,
-              child:Text(['Services','Incidents','','Reports','Device'][i]))],
+            value:startTab,items:[for(final i in [0,1,3,4,5]) DropdownMenuItem(value:i,
+              child:Text(['Services','Incidents','','Reports','Device','Apps'][i]))],
             onChanged:(v) async {
               if(v==null) return;
               setState(()=>startTab=v);
@@ -470,7 +472,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             })),
           const Divider(),
           ListTile(leading:const Icon(Icons.privacy_tip_outlined),
-            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC2'),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC3'),
             onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
           Text('Connections',style:Theme.of(context).textTheme.titleLarge),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),
@@ -487,6 +489,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
           NavigationDestination(icon: Icon(Icons.insights), label: 'Reports'),
           NavigationDestination(icon:Icon(Icons.phone_android), label:'Device'),
+          NavigationDestination(icon:Icon(Icons.apps), label:'Apps'),
         ]),
     );
   }

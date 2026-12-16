@@ -77,3 +77,17 @@ release.mkdir(parents=True, exist_ok=True)
 (release / "AndroidManifest.xml").write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:usesCleartextTraffic="false"/>
 </manifest>""", encoding="utf8")
+
+# Query only apps with a launcher entry. Android controls special usage access.
+text = manifest.read_text(encoding="utf8")
+if "AppReviewJob" not in text:
+    text = text.replace("<application", '''<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
+    <queries><intent>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent></queries>
+    <application''', 1).replace("</application>", '''<service android:name=".AppReviewJob"
+        android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
+    </application>''')
+    manifest.write_text(text, encoding="utf8")
+shutil.copyfile(root / "AppReview.kt", activity.with_name("AppReview.kt"))

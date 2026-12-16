@@ -46,6 +46,15 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "failuremind/alerts").setMethodCallHandler { call, result ->
             when (call.method) {
+                "appReview" -> {
+                    val pkg = call.argument<String>("package")
+                    Thread {
+                        val snapshot = runCatching { appReview(applicationContext, pkg) }.getOrNull()
+                        runOnUiThread { result.success(snapshot) }
+                    }.start()
+                }
+                "usageSettings" -> result.success(runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) }.isSuccess)
+                "watchApp" -> result.success(runCatching { watchApp(this, call.argument<String>("package")) }.getOrDefault(false))
                 "health" -> {
                     val start = android.os.Process.getElapsedCpuTime()
                     val clock = android.os.SystemClock.elapsedRealtime()

@@ -5,7 +5,7 @@ from time import perf_counter
 from fastapi import FastAPI, HTTPException, Header, Request, BackgroundTasks
 from hmac import compare_digest
 
-app = FastAPI(title="FailureMind", version="1.0.0-rc.2")
+app = FastAPI(title="FailureMind", version="1.0.0-rc.3")
 
 
 def connect():

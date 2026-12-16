@@ -1,12 +1,14 @@
-# FailureMind 1.0 RC2 • Android reliability monitor
+# FailureMind 1.0 RC3 • Android reliability monitor
 
 [Start here](USER_GUIDE.md) · [Release notes](RELEASE_NOTES.md)
 
-The Android app can monitor HTTPS services and local device metrics without a laptop. Use the ARM64 evaluation bundle for phone testing. The debug build includes a USB demo. For optional server integrations, see the sections below.
+Open Apps to review Android exit records, analyze redacted crash reports and optionally watch one app for repeated short activity. See the guide for privacy controls and detection limits.
+
+The Android app can monitor HTTPS services and local device metrics without a laptop. Use the ARM64 and x86-64 evaluation bundle for phone testing. The debug build includes a USB demo. For optional server integrations, see the sections below.
 
 ## Release candidate
 
-Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC2 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
+Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC3 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
 
 ## Version 0.9
 
@@ -38,7 +40,7 @@ Run the GitHub Actions workflow for source checks, APK generation, Android 13 sm
 - The trend chart shows up to 240 outcomes, oldest first, in up to twelve groups. Long-press a bar to see its pass rate. Groups are based on sample count, not clock time. A minimum bar height makes zero-pass groups visible. The numbered report still uses the latest 20 detailed samples per service.
 - Reports → Save offline PDF opens the Android document picker. Pick a local folder for offline storage. PDFs use service numbers in screen order without URLs, dependency links, questions or raw timestamps. No broad storage permission is required.
 - Ask AI accepts a question of up to 400 characters and shares the latest summaries with up to three previous questions and the current one. Answers are not sent back. Review the payload before confirming each request. Never include private identifiers or secrets. The screen keeps up to eight turns in memory. Clear chat before changing servers or service order. Local investigation, history, PDF export and recommendations work without an AI account.
-- The ARM64 evaluation package uses Flutter release optimizations and the generated template's temporary test signing key. It is intended for testing HTTPS services, not store distribution. The debug APK supports USB development. CI signing keys can change between builds. Preserve needed reports before uninstalling an older build because uninstalling deletes local history.
+- The ARM64 and x86-64 evaluation package uses Flutter release optimizations and the generated template's temporary test signing key. It is intended for testing HTTPS services, not store distribution. The debug APK supports USB development. CI signing keys can change between builds. Preserve needed reports before uninstalling an older build because uninstalling deletes local history.
 
 ## Version 0.5
 
@@ -55,7 +57,7 @@ Choose Investigate for local guidance with recent observations. Copy numbered re
 
 ### Build verification
 
-The Actions artifact includes app-debug.apk and SHA256SUMS. Compare Get-FileHash .\\app-debug.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
+The Actions artifact includes FailureMind-RC3.apk and SHA256SUMS. Compare Get-FileHash .\\FailureMind-RC3.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
 
 ## Version 0.4
 
@@ -68,7 +70,7 @@ The Actions artifact includes app-debug.apk and SHA256SUMS. Compare Get-FileHash
 
 ## Phone only
 
-Install the debug APK from the latest successful Actions run. When upgrading between CI builds, Android may reject a different debug signing key. Uninstalling the old app clears its local settings. Use a test device or back up any needed information first.
+Build a debug APK locally for USB development. When upgrading between CI builds, Android may reject a different debug signing key. Uninstalling the old app clears its local settings. Use a test device or back up any needed information first.
 
 1. Open Services and add a read-only HTTPS health URL you are authorized to monitor. Avoid paths containing secrets. The phone saves up to eight URLs in local preferences. Adding a service checks only that endpoint. Launching the app restores the last saved results.
 2. Tap Check all or enable Live checks for 30-second foreground polling. Expand a card for the last five results and a 20-check chart. The phone times GET response headers, follows no redirects and discards the body. A redirect counts as reachable. Failures include device connectivity problems.
