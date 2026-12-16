@@ -1,7 +1,8 @@
-# FailureMind 1.0.0-rc.1
+# FailureMind 1.0.0-rc.2
 
 Android ARM64 evaluation build. Use the included guide to install and verify the APK.
 
+- RC2 adds seven local phone checks and a copyable summary without personal readings.
 - Monitor up to eight HTTPS endpoints. Live and scheduled checks are separate.
 - Review device trends, incident evidence, personal baselines and service dependency links locally.
 - Save numbered PDF reports. Server snapshots and provider-backed investigation are optional.

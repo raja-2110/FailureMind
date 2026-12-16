@@ -1,4 +1,6 @@
-# FailureMind 1.0 RC1 | Android guide
+# FailureMind 1.0 RC2 | Android guide
+
+Tap the heartbeat icon at the top left to open Phone check. Wait for seven results. Offline is a valid network status. If a reading is unavailable, tap Run again. Copy results lets you share a summary manually. The sample PDF stays in memory and the temporary settings entry is removed.
 
 ## Install
 

@@ -120,22 +120,22 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: FailureMind-1.0.0-rc.1
+          name: FailureMind-1.0.0-rc.2
           path: bundle/
           if-no-files-found: error
   draft:
     needs: bundle
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Package FailureMind 1.0 RC1 for private evaluation'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Package FailureMind 1.0 RC2 for private evaluation'
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: FailureMind-1.0.0-rc.1
+          name: FailureMind-1.0.0-rc.2
       - name: Prepare private draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          gh release create v1.0.0-rc.1 --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "FailureMind 1.0 RC1" --notes-file RELEASE_NOTES.md FailureMind-arm64-evaluation.apk SHA256SUMS USER_GUIDE.md RELEASE_NOTES.md SOURCE_COMMIT
+          gh release create v1.0.0-rc.2 --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "FailureMind 1.0 RC2" --notes-file RELEASE_NOTES.md FailureMind-arm64-evaluation.apk SHA256SUMS USER_GUIDE.md RELEASE_NOTES.md SOURCE_COMMIT

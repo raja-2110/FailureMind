@@ -1,3 +1,4 @@
+import 'phone_check.dart';
 import 'history.dart';
 import 'inbox.dart';
 import 'device.dart';
@@ -351,7 +352,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
     final count = services.where((s) => s.open).length;
     return Scaffold(
       appBar: AppBar(title: const Text('FailureMind',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:-0.6)),
-        leading: const Icon(Icons.monitor_heart_outlined,color:Colors.tealAccent),
+        leading: IconButton(tooltip:'Phone check',icon:const Icon(Icons.monitor_heart_outlined,color:Colors.tealAccent),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PhoneCheck()))),
         actions:[
           IconButton(tooltip:'Open notifications',onPressed:ready?openInbox:null,
             icon:Badge(isLabelVisible:notices(services,historyLog).any((n)=>n.time.isAfter(seen)),
@@ -469,7 +470,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             })),
           const Divider(),
           ListTile(leading:const Icon(Icons.privacy_tip_outlined),
-            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC1'),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC2'),
             onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
           Text('Connections',style:Theme.of(context).textTheme.titleLarge),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),

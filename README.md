@@ -1,4 +1,4 @@
-# FailureMind 1.0 RC1 • Android reliability monitor
+# FailureMind 1.0 RC2 • Android reliability monitor
 
 [Start here](USER_GUIDE.md) · [Release notes](RELEASE_NOTES.md)
 
@@ -6,7 +6,7 @@ The Android app can monitor HTTPS services and local device metrics without a la
 
 ## Release candidate
 
-Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC1 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
+Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC2 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
 
 ## Version 0.9
 
