@@ -2,6 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:failuremind/app_review.dart';
 
 void main(){
+  test("repeat estimate excludes pauses and expired patterns",(){
+    final rows=[for(int i=0;i<4;i++) {"reason":"Crash","time":i*60000},{"reason":"Not responding","time":190000}];
+    expect(recurrence(rows,200000),contains("could occur"));
+    expect(recurrence(rows,300000),isNot(contains("could occur")));
+    expect(recurrence(rows,900000000),contains("0 recorded"));
+  });
   test('activity bursts include exact threshold and ignore isolated switches',(){
     expect(clustered([0,300000,600000]),isTrue);
     expect(clustered([0,300000,600001]),isFalse);

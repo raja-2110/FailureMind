@@ -9,6 +9,23 @@ bool clustered(List<int> times) {
   return false;
 }
 
+// A repeat interval describes recorded events only. Never extrapolate from pauses.
+String recurrence(List<Map> exits,int now) {
+  final values=exits.where((e)=>e['reason']=='Crash' || e['reason']=='Native crash')
+      .map((e)=>e['time'] as int).where((t)=>t<=now && now-t<=604800000).toSet().toList()..sort();
+  final count=values.length;
+  final summary='$count recorded crashes in the last 7 days.';
+  if(count<4) return summary;
+  final gaps=[for(int i=1;i<count;i++) values[i]-values[i-1]]..sort();
+  final median=gaps[gaps.length~/2];
+  final typical=gaps.where((g)=>(g-median).abs()<=median*0.25).length;
+  if(typical*4<gaps.length*3 || median<60000 || values.last+median<=now) {
+    return '$summary No current repeat estimate.';
+  }
+  final next=DateTime.fromMillisecondsSinceEpoch(values.last+median);
+  return '$summary If the recent pattern continues, another crash could occur around ${next.toString().split(".").first}. Experimental median interval estimate. Usage may change.';
+}
+
 String contextAt(int time,List<Sample> rows) {
   for (final row in rows.reversed) {
     final gap=time-(row['time'] as int);
@@ -141,9 +158,12 @@ class _AppReviewState extends State<AppReview> with WidgetsBindingObserver {
       if(!loading && error==null) ...[
         if(exits==null) const Text('Exit history unavailable. Requires Android 11 or later.')
         else if(exits!.isEmpty) const Text('No recorded crashes, freezes or low-memory exits.')
-        else ExpansionTile(title:Text('${exits!.length} Android exit records'),children:[
+        else ...[
+          Text(recurrence(exits!,DateTime.now().millisecondsSinceEpoch)),
+          ExpansionTile(title:Text('${exits!.length} Android exit records'),children:[
           for(final row in exits!) event(row['reason'],row['time'])
-        ]),
+          ]),
+        ],
       ],
       OutlinedButton.icon(onPressed:analyze,icon:const Icon(Icons.article_outlined),label:const Text('Read a crash report')),
       if(watch!=null) Card(child:ListTile(title:Text('Watching ${apps[watch]??watch}'),

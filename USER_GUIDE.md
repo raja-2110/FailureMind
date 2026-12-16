@@ -2,7 +2,7 @@
 
 ## Application reliability
 
-Open Apps to view FailureMind crashes, native failures, ANRs and low-memory exits retained by Android 11+. Force stops are excluded. Expand a record for suggestions and the closest preceding device sample within five minutes, if available. Read a crash report accepts one redacted Android report at a time. It recognizes common exception signatures locally without saving the text.
+Open Apps to view FailureMind crashes, native failures, ANRs and low-memory exits retained by Android 11+. Force stops are excluded. After four or more recorded crashes in seven days, a consistent median interval can produce an experimental repeat estimate. It uses retained records only and does not account for usage time. Expand a record for suggestions and the closest preceding device sample within five minutes, if available. Read a crash report accepts one redacted Android report at a time. It recognizes common exception signatures locally without saving the text.
 
 Choose a launcher app and optionally grant Usage Access. Android exposes broad usage metadata. FailureMind filters it locally for the selected package. An activity paused within five seconds counts as short. Three such events in ten minutes trigger a review flag, including normal navigation. This cannot establish termination, diagnose another app or predict a future crash. The dashboard reviews 24 hours and shows the latest 20 events.
 
