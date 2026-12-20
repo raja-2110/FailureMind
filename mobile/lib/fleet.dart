@@ -1,3 +1,5 @@
+import 'overview.dart';
+import 'shared_failure.dart';
 import 'app_review.dart';
 import 'phone_check.dart';
 import 'history.dart';
@@ -23,6 +25,7 @@ class Fleet extends StatefulWidget {
 
 class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   static const channel = MethodChannel('failuremind/alerts');
+  bool openOnly = false;
   final services = <Service>[];
   bool live = false, alerts = false, busy = false, ready = false, active = true;
   bool background = false;
@@ -159,14 +162,11 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
       background = prefs!.getBool('background') ?? false;
       alerts = prefs!.getBool('alerts') ?? false;
       final history = prefs!.getStringList('history4');
-      if (history != null) {
-        for (final item in history) {
-          services.add(decodeService(item));
-        }
-      } else {
-        for (final url in prefs!.getStringList('services') ?? <String>[]) {
-          services.add(Service(endpoint(url)));
-        }
+      final entries = history ?? prefs!.getStringList('services') ?? <String>[];
+      final restored = restoreEntries(entries, legacy: history == null);
+      services.addAll(restored);
+      if (entries.length != restored.length) {
+        notify('Skipped damaged service entries. Check your saved services.');
       }
       welcome = services.isEmpty && prefs!.getBool('intro7') != true;
       await collect();
@@ -340,9 +340,6 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final checks = services.expand((s) => s.rows).toList();
-    final failures = services.fold<int>(0,(sum,s)=>sum+s.breaches);
-    final pass = checks.isEmpty ? null : 1-failures/checks.length;
     final ordered = services.toList()..sort((a,b){
       final rank=b.priority.compareTo(a.priority);
       if(rank!=0) return rank;
@@ -351,6 +348,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
       return services.indexOf(a).compareTo(services.indexOf(b));
     });
     final count = services.where((s) => s.open).length;
+    final diagnosis = page == 1 ? sharedFailure(services) : null;
     return Scaffold(
       appBar: AppBar(title: const Text('FailureMind',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:-0.6)),
         leading: IconButton(tooltip:'Phone check',icon:const Icon(Icons.monitor_heart_outlined,color:Colors.tealAccent),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PhoneCheck()))),
@@ -377,29 +375,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
                 icon:const Icon(Icons.phone_android),label:const Text('Explore device health')),
             ]))),
           if (services.isNotEmpty) ...[
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-                border: Border.all(color:const Color(0xff386267)),
-                gradient: const LinearGradient(colors:[Color(0xff0c4745), Color(0xff162748)])),
-              child: Row(children:[
-                SizedBox.square(dimension:84, child:Stack(alignment:Alignment.center,children:[
-                  Positioned.fill(child:CircularProgressIndicator(value:pass ?? 0,
-                    strokeCap:StrokeCap.round,strokeWidth:7,
-                    backgroundColor: const Color(0xff324858),
-                    color:count>0?Colors.amber:Colors.tealAccent)),
-                  Text(pass==null?'—':'${(100*pass).toStringAsFixed(1)}%',
-                    style:const TextStyle(fontWeight:FontWeight.w700,fontSize:17)),
-                ])),
-                const SizedBox(width:20),
-                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  const Text('CHECK PASS RATE',style:TextStyle(color:Colors.tealAccent,fontSize:11,letterSpacing:1.5)),
-                  Text('${checks.length} samples • ${services.length} services'),
-                  const SizedBox(height:8),
-                  Text('${ordered.where((s)=>s.priority==3).length} critical • $count open',style:Theme.of(context).textTheme.titleMedium),
-                  Text(background ? 'Background enabled' : 'Foreground only'),
-                ])),
-              ])),
+            ServiceOverview(services, live: live, background: background),
             SwitchListTile(title: const Text('Live checks'), subtitle: Text('Every $effectiveInterval seconds while open'),
               value: live, onChanged: (v) { setState(() => live = v); schedule(); if (v) check(); }),
             for (final s in ordered) tile(s),
@@ -411,15 +387,34 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           const Text('Direct HTTPS • No USB required. History saved on this device.'),
         ],
         if (page == 1) ...[
-          const Text('A failed connection, HTTP 4xx/5xx or latency at or above the service limit opens an incident. Two healthy checks close it.'),
-          if (services.every((s) => s.events.isEmpty)) const ListTile(title: Text('No recorded incidents')),
-          for (final s in ordered) if(s.events.isNotEmpty) ...[
-            const SizedBox(height:16),
-            Text(s.url.toString(),style:Theme.of(context).textTheme.titleMedium),
+          Wrap(spacing: 8, children: [
+            ChoiceChip(label: const Text('All events'), selected: !openOnly,
+              onSelected: (_) => setState(() => openOnly = false)),
+            ChoiceChip(label: Text('Open ($count)'), selected: openOnly,
+              onSelected: (_) => setState(() => openOnly = true)),
+          ]),
+          const SizedBox(height: 8),
+          if (diagnosis != null && !openOnly)
+            Card(color: const Color(0xff123339), child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Possible shared connection issue',
+                    style: TextStyle(color: Colors.tealAccent, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text(diagnosis),
+              ]),
+            )),
+          const Text('Connection failures, HTTP errors and slow responses open incidents. Two healthy checks close them.'),
+          if (openOnly && count == 0)
+            const ListTile(title: Text('No open incidents'))
+          else if (services.every((s) => s.events.isEmpty))
+            const ListTile(title: Text('No recorded incidents')),
+          for (final s in ordered) if (s.events.isNotEmpty && (!openOnly || s.open)) ...[
+            const SizedBox(height: 16),
+            SelectableText(s.url.toString(), style: Theme.of(context).textTheme.titleMedium),
             Text('Now • ${s.severity}  /  ${s.limit} ms limit'),
-            for(final event in s.events) Card(child:ListTile(
-              leading:Icon(event.startsWith('Recovered')?Icons.check_circle_outline:Icons.warning_amber,
-                color:event.startsWith('Recovered')?Colors.tealAccent:Colors.amber),title:Text(event))),
+            for (final event in (openOnly ? s.events.takeWhile((e) => !e.startsWith('Recovered')) : s.events))
+              IncidentEntry(event),
           ],
         ],
         if(page==5 && ready) AppReview(historyLog),
@@ -472,7 +467,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             })),
           const Divider(),
           ListTile(leading:const Icon(Icons.privacy_tip_outlined),
-            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC3'),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC4 Preview 4'),
             onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
           Text('Connections',style:Theme.of(context).textTheme.titleLarge),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),

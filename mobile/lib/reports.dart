@@ -1,3 +1,4 @@
+import 'coach.dart';
 import 'boundary.dart';
 import 'analysis.dart';
 import 'dart:convert';
@@ -184,6 +185,7 @@ class _ReportsState extends State<Reports> {
     final list=measured;
     final data=summaries;
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if (list.isNotEmpty) Coach(list),
       if(widget.services.length>1) OutlinedButton.icon(
         onPressed:mapServices,icon:const Icon(Icons.account_tree_outlined),label:const Text('Map dependencies')),
       const Text('Up to 20 checks per service. Pass rate measures sampled checks, not elapsed uptime. P95 excludes connections without a response.'),
@@ -242,6 +244,12 @@ class _ReportsState extends State<Reports> {
           ]))),
         if(chat.isNotEmpty) Text('Conversation server • $chatOrigin'),
         if(chat.isNotEmpty) TextButton(onPressed:working?null:()=>setState((){chat.clear();chatOrigin=null;question.clear();result="";}),child:const Text('Clear chat')),
+        Wrap(spacing: 6, children: [
+          for (final prompt in ['Which service needs attention first?', 'What evidence is missing?', 'How can I verify recovery?'])
+            ActionChip(label: Text(prompt), onPressed: working ? null : () {
+              question.text = prompt;
+            }),
+        ]),
         TextField(controller:question,maxLength:400,enabled:!working,
           decoration:const InputDecoration(labelText:'Ask about the numbered services')),
       ],

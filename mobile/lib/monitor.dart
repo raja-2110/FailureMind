@@ -139,8 +139,12 @@ String forecast(List<bool> y) {
     loss += error*error;
     base += (prior-outcome)*(prior-outcome);
   }
+  final recent = y.skip(cut).where((v) => v).length;
+  if (recent < 3 || y.length - cut - recent < 3) {
+    return 'Forecast withheld • need at least three passes and three breaches in validation';
+  }
   if (loss >= base) return 'Forecast withheld • no improvement over the base rate';
   final n = y.length-cut;
   return 'Experimental • ${(predict(y.last)*100).round()}% risk of a breach next check'
-      '\nMarkov v1 • $n validation checks • Brier ${(loss/n).toStringAsFixed(3)} vs ${(base/n).toStringAsFixed(3)}';
+      '\nMarkov v2 • $n validation checks • Brier ${(loss/n).toStringAsFixed(3)} vs ${(base/n).toStringAsFixed(3)}';
 }

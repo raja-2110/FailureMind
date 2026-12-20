@@ -149,3 +149,34 @@ class Tests(unittest.TestCase):
             data["questions"]=["status"]*5
             self.assertEqual(client.post(path,json=data,headers=headers).status_code,422)
             self.assertEqual(host.call_count,1)
+
+class ProviderTests(unittest.TestCase):
+    def test_gemini_uses_fixed_host_and_only_numbered_payload(self):
+        import json
+        import secrets
+        token = secrets.token_hex(32)
+        key = secrets.token_hex(32)
+        headers = {"Authorization": "Bearer " + token}
+        data = {"services": [dict(checks=4, breaches=2, last=301, active=False, p95=373)],
+                "questions": ["Is it recovered?"]}
+        with patch.dict(os.environ, FM_REPORT_TOKEN=token, FM_AI_PROVIDER="gemini",
+                        FM_AI_KEY=key, FM_AI_MODEL="test", FM_AI_ENDPOINT="https://unused.test/path"), \
+                patch("http.client.HTTPSConnection") as host:
+            response = host.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b'{"choices":[{"message":{"content":"Verify redirect"}}]}'
+            path = "/api/v1/investigate"
+            self.assertEqual(client.post(path,json=data,headers=headers).json(), {"answer":"Verify redirect"})
+            host.assert_called_once_with("generativelanguage.googleapis.com",443,timeout=12)
+            args = host.return_value.request.call_args.args
+            self.assertEqual(args[1], "/v1beta/openai/chat/completions")
+            self.assertEqual(json.loads(json.loads(args[2])["messages"][1]["content"]), data)
+            self.assertNotIn(token.encode(),args[2])
+            self.assertNotIn(key.encode(),args[2])
+            self.assertEqual(args[3]["Authorization"], "Bearer "+key)
+            response.read.return_value = b'{"choices":[]}'
+            self.assertEqual(client.post(path,json=data,headers=headers).status_code,502)
+            for provider in ["unknown", "compatible"]:
+                with patch.dict(os.environ,FM_AI_PROVIDER=provider,FM_AI_ENDPOINT="https://bad.test:bad/path"):
+                    self.assertEqual(client.post(path,json=data,headers=headers).status_code,503)
+            self.assertEqual(host.call_count,2)

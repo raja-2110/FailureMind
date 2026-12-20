@@ -19,6 +19,7 @@ services:
       FM_LOCAL_DOCKER: "1"
       FM_OPERATOR: ${FM_OPERATOR:-Operator}
       FM_REPORT_TOKEN: ${FM_REPORT_TOKEN:-}
+      FM_AI_PROVIDER: ${FM_AI_PROVIDER:-compatible}
       FM_AI_ENDPOINT: ${FM_AI_ENDPOINT:-}
       FM_AI_KEY: ${FM_AI_KEY:-}
       FM_AI_MODEL: ${FM_AI_MODEL:-}
