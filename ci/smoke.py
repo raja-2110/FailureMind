@@ -2,6 +2,7 @@
 import re
 import subprocess
 import time
+from visible_target import visible_target
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -77,10 +78,7 @@ capture("apps")
 tap("Read a crash report")
 find("Paste one redacted")
 tap("Close")
-targets = ("com.android.documentsui", "com.android.calendar", "com.android.settings")
-target_app = next(pkg for pkg in targets if pkg + "/" in adb(
-    "shell", "cmd", "package", "resolve-activity", "--brief", "-a",
-    "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", pkg).decode())
+target_app, _ = visible_target(adb)
 tap(target_app)
 find("Open Usage Access")
 capture("consent")

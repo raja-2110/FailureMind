@@ -2,6 +2,7 @@
 import re
 import subprocess
 import time
+from visible_target import visible_target
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -66,16 +67,10 @@ shell('svc', 'power', 'stayon', 'true')
 shell('settings', 'put', 'system', 'screen_off_timeout', '1800000')
 shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')
 shell('appops', 'set', PACKAGE, 'GET_USAGE_STATS', 'allow')
-for target in ('com.android.documentsui', 'com.android.calendar', 'com.android.settings'):
-    component = shell('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.MAIN',
-                      '-c', 'android.intent.category.LAUNCHER', target).splitlines()[-1]
-    if component.startswith(target + '/'):
-        break
-else:
-    raise AssertionError('No suitable launcher activity for the review test')
-print('Watching', target)
+
 shell('am', 'start', '-W', '-n', PACKAGE + '/.MainActivity')
 tap('Apps')
+target, component = visible_target(adb)
 tap(target)
 tap('Watch for repeated activity')
 start = time.monotonic()
