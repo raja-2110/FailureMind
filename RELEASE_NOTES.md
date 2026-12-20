@@ -1,7 +1,9 @@
-# FailureMind 1.0.0-rc.3
+# FailureMind 1.0.0-rc.4.preview.4
 
 Android ARM64 and x86-64 evaluation build. Use the included guide to install and verify the APK.
 
+- RC4 Preview 4 adds an offline incident replay in Reports, live incident counts beside historical results, local triage, shared failure hints, recovery filtering and stricter forecast validation. Startup skips malformed service entries.
+- Gemini is optional through a configured backend. Model calls may cost money. No key is bundled. Results require verification.
 - RC3 adds Apps, Android exit records, local report classification, short activity review and opt-in periodic notifications. The emulator runs the same signed APK as the phone.
 - RC2 adds seven local phone checks and a copyable summary without personal readings.
 - Monitor up to eight HTTPS endpoints. Live and scheduled checks are separate.

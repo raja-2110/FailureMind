@@ -1,4 +1,4 @@
-# FailureMind 1.0 RC3 • Android reliability monitor
+# FailureMind 1.0 RC4 Preview 4 • Android reliability monitor
 
 [Start here](USER_GUIDE.md) · [Release notes](RELEASE_NOTES.md)
 
@@ -8,7 +8,7 @@ The Android app can monitor HTTPS services and local device metrics without a la
 
 ## Release candidate
 
-Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC3 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
+Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC4 preview packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
 
 ## Version 0.9
 
@@ -48,7 +48,16 @@ Services puts open incidents first. The ring uses the last 20 observations per s
 
 Choose Investigate for local guidance with recent observations. Copy numbered report omits hosts and paths. These features require no account or paid service.
 
+### RC4 investigation
+
+Reports → Replay a 32-second outage uses two fictional hosts and runs entirely in memory. The offline coach sorts current incidents, compares the latest retained connection failures, and shows the next-check model. The time between observations is an estimate of the recorded incident interval.
+
+Markov v2 retains the earlier chronological split and baseline comparison. It also withholds a forecast unless the final third includes at least three breaches and three passes. This is an experimental service check model. It does not predict Android crashes.
+
 ### Optional report sharing and AI
+
+For Gemini, set FM_AI_PROVIDER to gemini, set FM_AI_MODEL to a chat model available to your project and supply FM_AI_KEY through the server secret manager. The backend uses the [Gemini chat completions endpoint](https://ai.google.dev/gemini-api/docs/openai) and ignores FM_AI_ENDPOINT in this mode. Other compatible services use FM_AI_PROVIDER=compatible and require FM_AI_ENDPOINT. Keep the provider key off the phone. Leave the key unset to disable provider requests. Never use real credentials in screenshots or commits.
+
 
 - Run the updated backend behind a trusted HTTPS proxy with request limits. Set a separate random FM_REPORT_TOKEN of at least 32 characters in the server secret manager. Limit access to trusted operators. Anyone with this token can read and replace the single shared report and request AI when enabled. Apply rate and cost limits before enabling AI.
 - In Reports, Publish replaces the shared summary. Read displays it without importing endpoints. Ordering follows the measured services on the publishing phone and can change. This is manual snapshot sharing. Only the latest report is retained. Removing a local service does not erase the shared snapshot.
@@ -57,7 +66,7 @@ Choose Investigate for local guidance with recent observations. Copy numbered re
 
 ### Build verification
 
-The Actions artifact includes FailureMind-RC3.apk and SHA256SUMS. Compare Get-FileHash .\\FailureMind-RC3.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
+The Actions artifact includes FailureMind-RC4-Preview4.apk and SHA256SUMS. Compare Get-FileHash .\\FailureMind-RC4-Preview4.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
 
 ## Version 0.4
 

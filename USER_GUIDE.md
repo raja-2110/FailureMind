@@ -1,4 +1,12 @@
-# FailureMind 1.0 RC3 | Android guide
+# FailureMind 1.0 RC4 Preview 4 | Android guide
+
+## First review walkthrough
+
+Open Reports → Replay a 32-second outage. Each tap on Next stage advances an in-memory simulation. The two example services go from clear to critical to recovering to clear. The second healthy check closes each incident. Eighteen of the 22 checks passed (81.8%). The recorded interval is 32 seconds. The exact duration of network unavailability is unknown.
+
+Select Shared failures for a possible common cause or Next check to see why a forecast is withheld. Restart replay resets the example. Back returns to real reports. The simulation never needs credentials and cannot trigger network checks or service notifications.
+
+For real checks, compare Incidents → All events with Open. Shared failures are flagged when connection failures on distinct hosts overlap and begin within ten seconds in retained samples. Redirects only confirm that the first endpoint responded. AI is optional and requires a separate trusted server. Review any questions before sending.
 
 ## Application reliability
 
@@ -12,7 +20,7 @@ Tap the heartbeat icon at the top left to open Phone check. Wait for seven resul
 
 ## Install
 
-Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC3.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
+Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC4-Preview4.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
 
 This evaluation APK uses temporary signing. Android may reject an update from a different signing key. Before removing an old installation, export any needed reports. Uninstalling erases app data and reports cannot restore monitoring history. A physical phone upgrade has not been verified.
 

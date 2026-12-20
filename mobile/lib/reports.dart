@@ -1,3 +1,4 @@
+import 'replay.dart';
 import 'coach.dart';
 import 'boundary.dart';
 import 'analysis.dart';
@@ -185,6 +186,11 @@ class _ReportsState extends State<Reports> {
     final list=measured;
     final data=summaries;
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      OutlinedButton.icon(
+        icon: const Icon(Icons.play_circle_outline),
+        label: const Text('Replay a 32-second outage'),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Replay())),
+      ),
       if (list.isNotEmpty) Coach(list),
       if(widget.services.length>1) OutlinedButton.icon(
         onPressed:mapServices,icon:const Icon(Icons.account_tree_outlined),label:const Text('Map dependencies')),

@@ -17,8 +17,10 @@ String localBrief(List<Service> services, int topic) {
     final row = s.rows.first;
     final status = row.code == 0 ? 'No response' : 'HTTP ${row.code} in ${row.ms} ms';
     final hint = row.code >= 300 && row.code < 400
-        ? ' Redirect destination was not checked.' : '';
-    return '${s.url.authority}${s.url.path} • ${s.severity}\n$status • ${s.breaches}/${s.rows.length} breached\n${s.investigation}$hint';
+        ? ' Redirect destination was not checked.'
+        : s.priority == 1 ? ' Waiting for a second healthy response.'
+        : s.open ? ' Open Investigate for verification steps.' : '';
+    return '${s.url.authority}${s.url.path} • ${s.severity}\n$status • ${s.breaches}/${s.rows.length} breached.$hint';
   }).join('\n\n');
 }
 
