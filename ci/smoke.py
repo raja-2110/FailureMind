@@ -29,7 +29,7 @@ def find(label):
     raise AssertionError(f"Missing screen content: {label}")
 
 adb("install","-r","apk/FailureMind-RC4-Preview4.apk")
-adb("shell","am","start","-W","-n","dev.failuremind.failuremind/.MainActivity")
+adb("shell","am","start","-W","-n","dev.failuremind.rc4/.MainActivity")
 find("Your first check")
 capture("onboarding")
 target=find("Device")
@@ -55,8 +55,8 @@ tap("Save device history")
 find("Device trends")
 find("1 of 120")
 capture("trends")
-adb("shell","am","force-stop","dev.failuremind.failuremind")
-adb("shell","am","start","-W","-n","dev.failuremind.failuremind/.MainActivity")
+adb("shell","am","force-stop","dev.failuremind.rc4")
+adb("shell","am","start","-W","-n","dev.failuremind.rc4/.MainActivity")
 tap("Device")
 find("2 of 120")
 capture("restored")
@@ -77,19 +77,23 @@ capture("apps")
 tap("Read a crash report")
 find("Paste one redacted")
 tap("Close")
-tap("com.android.calendar")
+targets = ("com.android.documentsui", "com.android.calendar", "com.android.settings")
+target_app = next(pkg for pkg in targets if pkg + "/" in adb(
+    "shell", "cmd", "package", "resolve-activity", "--brief", "-a",
+    "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", pkg).decode())
+tap(target_app)
 find("Open Usage Access")
 capture("consent")
-adb("shell","appops","set","dev.failuremind.failuremind","GET_USAGE_STATS","allow")
+adb("shell","appops","set","dev.failuremind.rc4","GET_USAGE_STATS","allow")
 tap("Refresh activity")
 find("short sessions")
 capture("activity")
-adb("shell","appops","set","dev.failuremind.failuremind","GET_USAGE_STATS","default")
+adb("shell","appops","set","dev.failuremind.rc4","GET_USAGE_STATS","default")
 tap("Refresh activity")
 find("Open Usage Access")
 
 # Exercise a real OS-reported process crash, only inside this disposable emulator.
-package="dev.failuremind.failuremind"
+package="dev.failuremind.rc4"
 adb("shell","settings","put","global","hide_error_dialogs","1")
 pid=adb("shell","pidof",package).decode().strip()
 assert pid

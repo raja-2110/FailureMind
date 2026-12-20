@@ -1,5 +1,9 @@
 # FailureMind 1.0 RC4 Preview 4 | Android guide
 
+## Keep RC3 installed
+
+The RC4 preview installs separately as FailureMind RC4 (dev.failuremind.rc4). Open that icon. RC3 retains its own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
+
 ## First review walkthrough
 
 Open Reports → Replay a 32-second outage. Each tap on Next stage advances an in-memory simulation. The two example services go from clear to critical to recovering to clear. The second healthy check closes each incident. Eighteen of the 22 checks passed (81.8%). The recorded interval is 32 seconds. The exact duration of network unavailability is unknown.

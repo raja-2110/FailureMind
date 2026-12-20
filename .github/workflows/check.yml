@@ -129,3 +129,42 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           gh release create v1.0.0-rc.4.preview.4 --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "FailureMind 1.0 RC4 Preview 4" --notes-file RELEASE_NOTES.md FailureMind-RC4-Preview4.apk SHA256SUMS USER_GUIDE.md RELEASE_NOTES.md SOURCE_COMMIT
+  preview-watch:
+    if: github.event_name == 'push' && endsWith(github.event.head_commit.message, '[watch]')
+    needs: android
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: FailureMind-RC4-Preview4
+          path: apk
+      - run: cd apk && sha256sum -c SHA256SUMS
+      - uses: actions/download-artifact@v4
+        if: contains(github.event.head_commit.message, '[coinstall]')
+        with:
+          run-id: 49765997750
+          github-token: ${{ github.token }}
+          name: FailureMind-RC3
+          path: previous
+      - if: contains(github.event.head_commit.message, '[coinstall]')
+        run: echo "4a697d8c65fb02b08220007d6ffa89f56c11f37e849d3c0155cc78c58d64f311  previous/FailureMind-RC3.apk" | sha256sum -c -
+      - run: sudo chown "$(id -un)" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 -u ci/preview_watch.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Preview-watch-evidence
+          path: '*.png'
