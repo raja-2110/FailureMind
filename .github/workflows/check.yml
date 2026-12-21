@@ -184,6 +184,6 @@ jobs:
       - name: Run local inference on fictional checks
         run: |
           docker run -d --name fm-model -e OLLAMA_NO_CLOUD=1 -p 127.0.0.1:11434:11434 ollama/ollama:0.12.6
-          curl --retry 10 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:11434/api/version
+          curl --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 -fsS http://127.0.0.1:11434/api/version
           docker exec fm-model ollama pull qwen2.5:1.5b
           python backend/local_demo.py
