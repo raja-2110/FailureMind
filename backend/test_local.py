@@ -31,8 +31,11 @@ class LocalTests(unittest.TestCase):
         args=conn.return_value.request.call_args.args
         self.assertNotIn('Authorization',args[3])
         self.assertNotIn(self.token.encode(),args[2])
-        self.assertIn('[RECOVERY]',json.loads(args[2])['messages'][0]['content'])
-        self.assertEqual(json.loads(json.loads(args[2])['messages'][1]['content']),self.body)
+        self.assertIn('[RECOVERY]',json.loads(args[2])['messages'][1]['content'])
+        user=json.loads(args[2])['messages'][1]['content']
+        self.assertIn('HTTP 503',user)
+        self.assertIn('Why?',user)
+        self.assertIn('How do I verify recovery?',user)
 
     @patch('http.client.HTTPConnection')
     def test_no_cloud_fallback(self,conn):
