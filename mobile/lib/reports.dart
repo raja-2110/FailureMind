@@ -1,3 +1,4 @@
+import 'prediction.dart';
 import 'replay.dart';
 import 'coach.dart';
 import 'boundary.dart';
@@ -192,6 +193,8 @@ class _ReportsState extends State<Reports> {
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Replay())),
       ),
       if (list.isNotEmpty) Coach(list),
+          OutlinedButton.icon(icon:const Icon(Icons.insights),label:const Text('Prediction lab'),
+            onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PredictionLab(widget.services)))),
       if(widget.services.length>1) OutlinedButton.icon(
         onPressed:mapServices,icon:const Icon(Icons.account_tree_outlined),label:const Text('Map dependencies')),
       const Text('Up to 20 checks per service. Pass rate measures sampled checks, not elapsed uptime. P95 excludes connections without a response.'),

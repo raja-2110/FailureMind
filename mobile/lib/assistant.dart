@@ -1,3 +1,4 @@
+import 'prediction.dart';
 import 'package:flutter/material.dart';
 import 'monitor.dart';
 import 'replay.dart';
@@ -7,6 +8,9 @@ String answer(List<Service> fleet, Service s, String input) {
   final q = input.trim().toLowerCase();
   if (s.rows.isEmpty) return 'Run a check on Services first.';
   final row = s.rows.first;
+  if (RegExp(r'isolation|anomaly|unusual|maintenance').hasMatch(q)) {
+    return '${latencyEvidence(s)}\n${s.investigation}';
+  }
   if (RegExp(r'crash|battery|memory|phone|ram\b').hasMatch(q)) {
     return 'These checks cover HTTPS only. Open Apps for Android exit records or Device for phone readings.';
   }
@@ -134,7 +138,7 @@ class _OfflineAssistantState extends State<OfflineAssistant> {
                   const Text('Amber marks a breach. Bar height caps at the current limit. Answers use the latest check.', style: TextStyle(fontSize: 12)),
                 ]))),
               Wrap(spacing: 6, children: [
-                for (final q in ['What happened?', 'Shared failures', 'Latency', 'Pass rate', 'Forecast risk'])
+                for (final q in ['What happened?', 'Shared failures', 'Latency', 'Pass rate', 'Forecast risk', 'Anomaly check'])
                   ActionChip(label: Text(q), onPressed: () => ask(q)),
               ]),
               for (final turn in turns) Card(child: Padding(padding: const EdgeInsets.all(14),

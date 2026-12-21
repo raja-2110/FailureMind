@@ -1,0 +1,116 @@
+import 'dart:math';
+
+// One-dimensional batch Isolation Forest. Include the candidate in the batch
+// so a point beyond the previous maximum can be isolated from that maximum.
+double isolationScore(List<int> values) {
+  if (values.length < 2) return .5;
+  final random = Random(605);
+  final limit = (log(values.length) / ln2).ceil();
+  final target = values.last;
+  double correction(int n) {
+    var sum = 0.0;
+    for (var i = 1; i < n; i++) { sum += 1 / i; }
+    return 2 * (sum - (n-1)/n);
+  }
+  var total = 0.0;
+  for (var tree = 0; tree < 64; tree++) {
+    var subset = values;
+    var depth = 0;
+    while (depth < limit && subset.length > 1) {
+      final lo = subset.reduce(min), hi = subset.reduce(max);
+      if (lo == hi) break;
+      final split = lo + random.nextDouble() * (hi-lo);
+      subset = subset.where((v) => (v <= split) == (target <= split)).toList();
+      depth++;
+    }
+    total += depth + correction(subset.length);
+  }
+  return pow(2, -total / (64 * correction(values.length))).toDouble();
+}
+
+typedef Delay = ({bool flagged, double score, int median, int margin});
+
+Delay? detectDelay(List<int> previous, int latest) {
+  if (previous.length < 12) return null;
+  final sorted = previous.toList()..sort();
+  final median = sorted[sorted.length ~/ 2];
+  final deviations = sorted.map((x) => (x - median).abs()).toList()..sort();
+  final margin = max(150, 4 * deviations[deviations.length ~/ 2]);
+  final score = isolationScore([...previous, latest]);
+  return (flagged: score >= .65 && latest > median + margin,
+      score: score, median: median, margin: margin);
+}
+
+// A smoothed two-state model with a second-order estimate shrunk toward it.
+// Evaluate one step ahead, keeping weights fixed for the final third.
+class BreachModel {
+  final counts = [0,0], fails = [0,0];
+  final pairs = [0,0,0,0], pairFails = [0,0,0,0];
+  final double prior;
+  BreachModel(List<bool> train)
+      : prior = (1 + train.where((b) => b).length) / (train.length+2) {
+    for (int i=1;i<train.length;i++) {
+      final k = train[i-1] ? 1 : 0;
+      counts[k]++;
+      if (train[i]) fails[k]++;
+      if (i > 1) {
+        final j = (train[i-2] ? 2 : 0) + k;
+        pairs[j]++;
+        if (train[i]) pairFails[j]++;
+      }
+    }
+  }
+  double predict(bool older, bool recent) {
+    final k = recent ? 1 : 0;
+    final j = (older ? 2 : 0) + k;
+    final first = (fails[k]+1)/(counts[k]+2);
+    return (pairFails[j]+8*first)/(pairs[j]+8);
+  }
+}
+
+String forecast(List<bool> y) {
+  if (y.length < 60) return 'Learning • ${y.length}/60 checks';
+  final cut = y.length * 2 ~/ 3;
+  final model = BreachModel(y.sublist(0,cut));
+  final n = y.length-cut;
+  final recent = y.skip(cut).where((v)=>v).length;
+  if (model.counts.any((k)=>k<5) || recent==0 || recent==n) {
+    return 'Insufficient variation to validate a forecast';
+  }
+  if (recent<3 || n-recent<3) return 'Forecast withheld • need three passes and three breaches in validation';
+  var loss = 0.0, base = 0.0;
+  for (int i=cut;i<y.length;i++) {
+    final actual = y[i] ? 1 : 0;
+    final error = model.predict(y[i-2],y[i-1])-actual;
+    final priorError = model.prior-actual;
+    loss += error*error;
+    base += priorError*priorError;
+  }
+  if (loss >= base) return 'Forecast withheld • no improvement over the base rate';
+  final older = y[y.length-2], latest = y.last;
+  final j = (older ? 2 : 0) + (latest ? 1 : 0);
+  final p = model.predict(older,latest);
+  return 'Experimental • ${(p*100).round()}% next-check breach risk\n'
+      'Last two: ${older ? "breach" : "pass"} → ${latest ? "breach" : "pass"}. '
+      '${model.pairFails[j]} breaches after ${model.pairs[j]} similar training pairs. '
+      'Smoothed toward the one-check estimate.\n'
+      'Brier ${(loss/n).toStringAsFixed(3)} vs ${(base/n).toStringAsFixed(3)} baseline • $n validation checks';
+}
+
+String resourceScore(Map data) {
+  if (data['low'] is! bool || data['disk'] is! num || data['free'] is! num ||
+      data['cpu'] is! num || data['disk'] <= 0 || data['free'] < 0 ||
+      data['free'] > data['disk'] || data['cpu'] < 0) return 'Snapshot incomplete. Refresh device readings.';
+  final low = data['low'] == true;
+  final full = data['free']/data['disk'] <= .1;
+  final busy = data['cpu'] > 80;
+  final score = 100 - (low ? 40 : 0) - (full ? 35 : 0) - (busy ? 25 : 0);
+  return [
+    '$score/100 • resource headroom',
+    if (low) '−40  Android memory pressure. Review open apps.',
+    if (full) '−35  At most 10% storage free. Review downloads.',
+    if (busy) '−25  App CPU above 80%. Repeat after animations stop.',
+    if (score==100) 'No memory, storage or app CPU threshold crossed.',
+    'Rule-based snapshot. Hardware condition is unknown.',
+  ].join('\n');
+}

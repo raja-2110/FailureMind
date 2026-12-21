@@ -1,3 +1,4 @@
+import 'prediction.dart';
 import 'assistant.dart';
 import 'overview.dart';
 import 'shared_failure.dart';
@@ -381,6 +382,8 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             SwitchListTile(title: const Text('Live checks'), subtitle: Text('Every $effectiveInterval seconds while open'),
               value: live, onChanged: (v) { setState(() => live = v); schedule(); if (v) check(); }),
             for (final s in ordered) tile(s),
+          OutlinedButton.icon(icon:const Icon(Icons.insights),label:const Text('Prediction lab'),
+            onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PredictionLab(services)))),
             OutlinedButton.icon(onPressed: busy ? null : check, icon: const Icon(Icons.refresh), label: const Text('Check all')),
           ],
           if (services.length < 8) FilledButton.icon(onPressed: ready && !busy ? () => configure() : null,
@@ -469,7 +472,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             })),
           const Divider(),
           ListTile(leading:const Icon(Icons.privacy_tip_outlined),
-            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC5'),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC6'),
             onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
           Text('Connections',style:Theme.of(context).textTheme.titleLarge),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),

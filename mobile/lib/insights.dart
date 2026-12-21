@@ -1,3 +1,4 @@
+import 'models.dart' show resourceScore;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'history.dart';
@@ -105,6 +106,7 @@ class Insights extends StatelessWidget {
         panel(Icons.wifi_tethering,'Network diagnostics',connectivity(net)),
         panel(Icons.battery_saver_outlined,'Battery outlook',energy(data,history)),
         panel(Icons.storage,'Storage change',storage(data,history)),
+        panel(Icons.speed,'Device health',resourceScore(data)),
         panel(Icons.tune,'Performance tips',[
           if(data['low']==true) 'Android reports memory pressure. Review active apps.',
           if(net?['metered']==true || data['powerSaver']==true) 'Try a 120-second live interval to reduce network and battery use.',

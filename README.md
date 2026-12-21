@@ -1,4 +1,4 @@
-# FailureMind 1.0 RC5 • Android reliability monitor
+# FailureMind 1.0 RC6 • Android reliability monitor
 
 [Start here](USER_GUIDE.md) · [Release notes](RELEASE_NOTES.md)
 
@@ -8,7 +8,7 @@ The Android app can monitor HTTPS services and local device metrics without a la
 
 ## Release candidate
 
-Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC5 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
+Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC6 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
 
 ## Version 0.9
 
@@ -66,7 +66,7 @@ For Gemini, set FM_AI_PROVIDER to gemini, set FM_AI_MODEL to a chat model availa
 
 ### Build verification
 
-The Actions artifact includes FailureMind-RC5.apk and SHA256SUMS. Compare Get-FileHash .\\FailureMind-RC5.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
+The Actions artifact includes FailureMind-RC6.apk and SHA256SUMS. Compare Get-FileHash .\\FailureMind-RC6.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
 
 ## Version 0.4
 
@@ -156,3 +156,11 @@ Check that a timestamp appears. Tap Run check and open History. Stop the API and
 
 Check Actions for the FailureMind workflow. A successful Android job provides a debug APK under Artifacts. It still requires the local API and USB tunnel. No redistribution license selected.
 
+
+## RC6 applied models
+
+Reports → Prediction lab uses a separate simulated example when there are no saved services. Only the latest 20 checks and 240 binary outcomes are retained per service. The on-device, one-dimensional Isolation Forest scores the latest successful response in a batch including at least 12 earlier HTTP successes. Each of 64 seeded trees splits between the smallest and largest remaining latency and follows the candidate to an isolated or depth-limited leaf. The score uses mean normalized isolation depth. A slow flag also requires a value above the earlier median by more than max(150 ms, 4 median absolute deviations). This is a descriptive batch detector.
+
+The current model supersedes the earlier Markov versions. An order-two estimate uses eight pseudo-observations at the smoothed order-one rate. Fit the first two thirds and score the final third one step ahead with fixed parameters. Only display forecasts that beat the smoothed training frequency on Brier score and pass support checks. The validation score is used for selection. Do not treat it as an independent estimate of future accuracy.
+
+After python setup.py and flutter pub get in mobile, run flutter test --reporter expanded test/models_test.dart from mobile. RC6_METRIC lines report all synthetic traces including withheld models. No real-world accuracy has been established.

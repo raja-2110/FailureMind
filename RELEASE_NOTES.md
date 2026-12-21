@@ -1,7 +1,8 @@
-# FailureMind 1.0.0-rc.5
+# FailureMind 1.0.0-rc.6
 
 Android ARM64 and x86-64 evaluation build. Use the included guide to install and verify the APK.
 
+- RC6 adds Prediction lab, a local latency Isolation Forest, an order-two forecast and device resource scoring. Forecasts and anomaly flags are experimental.
 - RC5 adds the dedicated offline assistant, interactive response history, median-based latency comparisons, and an early scheduled app review with a last-run indicator. The preview has its own Android package.
 - RC4 adds an offline incident replay in Reports, live incident counts beside historical results, local triage, shared failure hints, recovery filtering and stricter forecast validation. Startup skips malformed service entries.
 - Gemini is optional through a configured backend. Model calls may cost money. No key is bundled. Results require verification.

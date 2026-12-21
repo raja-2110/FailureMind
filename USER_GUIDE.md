@@ -1,8 +1,12 @@
-# FailureMind 1.0 RC5 | Android guide
+# FailureMind 1.0 RC6 | Android guide
 
 ## Keep RC3 installed
 
-The RC5 preview installs separately as FailureMind RC5 (dev.failuremind.rc5). Open that icon. RC3 and RC4 retain its own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
+The RC6 preview installs separately as FailureMind RC6 (dev.failuremind.rc6). Open that icon. RC3, RC4 and RC5 retain their own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
+
+## Prediction lab
+
+Open Reports → Prediction lab for a simulated 120-check example. Select a real service to compare a recent response with earlier responses and inspect a next-check forecast. The example never enters saved history. Tap Anomaly check in the offline assistant for local guidance. Device → View insights includes a resource score with explicit deductions.
 
 ## Offline assistant
 
@@ -32,7 +36,7 @@ Tap the heartbeat icon at the top left to open Phone check. Wait for seven resul
 
 ## Install
 
-Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC5.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
+Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC6.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
 
 This evaluation APK uses temporary signing. Android may reject an update from a different signing key. Before removing an old installation, export any needed reports. Uninstalling erases app data and reports cannot restore monitoring history. A physical phone upgrade has not been verified.
 

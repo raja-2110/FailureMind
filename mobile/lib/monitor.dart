@@ -1,3 +1,4 @@
+export 'models.dart' show forecast;
 import 'dart:convert';
 import 'dart:io';
 
@@ -113,38 +114,4 @@ Service decodeService(String encoded) {
     s.rows.add((code:r[0] as int, ms:r[1] as int, at:DateTime.fromMicrosecondsSinceEpoch(r[2])));
   }
   return s;
-}
-
-// Laplace-smoothed two-state Markov model. Hold out the last third in time order.
-String forecast(List<bool> y) {
-  if (y.length < 60) return 'Learning • ${y.length}/60 checks';
-  final cut = y.length * 2 ~/ 3;
-  final counts = [0,0], fails = [0,0];
-  for (int i=1;i<cut;i++) {
-    final state = y[i-1] ? 1 : 0;
-    counts[state]++;
-    if (y[i]) fails[state]++;
-  }
-  final prior = (1 + y.take(cut).where((b) => b).length)/(cut+2);
-  double predict(bool prev) {
-    final k = prev ? 1 : 0;
-    return (fails[k]+1)/(counts[k]+2);
-  }
-  final test = y.skip(cut).toSet();
-  if (counts.any((n) => n < 5) || test.length != 2) return 'Insufficient variation to validate a forecast';
-  double loss = 0, base = 0;
-  for (int i=cut;i<y.length;i++) {
-    final outcome = y[i] ? 1 : 0;
-    final error = predict(y[i-1])-outcome;
-    loss += error*error;
-    base += (prior-outcome)*(prior-outcome);
-  }
-  final recent = y.skip(cut).where((v) => v).length;
-  if (recent < 3 || y.length - cut - recent < 3) {
-    return 'Forecast withheld • need at least three passes and three breaches in validation';
-  }
-  if (loss >= base) return 'Forecast withheld • no improvement over the base rate';
-  final n = y.length-cut;
-  return 'Experimental • ${(predict(y.last)*100).round()}% risk of a breach next check'
-      '\nMarkov v2 • $n validation checks • Brier ${(loss/n).toStringAsFixed(3)} vs ${(base/n).toStringAsFixed(3)}';
 }
