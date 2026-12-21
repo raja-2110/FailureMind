@@ -3,7 +3,7 @@ import 'dart:math';
 // One-dimensional batch Isolation Forest. Include the candidate in the batch
 // so a point beyond the previous maximum can be isolated from that maximum.
 double isolationScore(List<int> values) {
-  if (values.length < 2) return .5;
+  if (values.length < 2 || values.every((v) => v == values.first)) return .5;
   final random = Random(605);
   final limit = (log(values.length) / ln2).ceil();
   final target = values.last;
@@ -78,15 +78,18 @@ String forecast(List<bool> y) {
     return 'Insufficient variation to validate a forecast';
   }
   if (recent<3 || n-recent<3) return 'Forecast withheld • need three passes and three breaches in validation';
-  var loss = 0.0, base = 0.0;
+  var loss = 0.0, base = 0.0, early = 0.0;
   for (int i=cut;i<y.length;i++) {
     final actual = y[i] ? 1 : 0;
     final error = model.predict(y[i-2],y[i-1])-actual;
     final priorError = model.prior-actual;
     loss += error*error;
     base += priorError*priorError;
+    if (i == cut + n ~/ 2 - 1) early = loss-base;
   }
-  if (loss >= base) return 'Forecast withheld • no improvement over the base rate';
+  if (loss > .9*base || early >= 0 || loss-base-early >= 0) {
+    return 'Forecast withheld • require 10% lower Brier error overall and improvement in both validation halves';
+  }
   final older = y[y.length-2], latest = y.last;
   final j = (older ? 2 : 0) + (latest ? 1 : 0);
   final p = model.predict(older,latest);

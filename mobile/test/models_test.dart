@@ -25,27 +25,37 @@ void main(){
     for(final family in ['clustered','independent','shift']){
       var loss=0.0,base=0.0;
       var shown=0;
+      var future=0.0, futureBase=0.0;
       for(var seed=0;seed<100;seed++){
         final r=Random(seed+601);
         final y=<bool>[];
-        for(var i=0;i<180;i++){
+        for(var i=0;i<240;i++){
           final previous=y.isNotEmpty && y.last;
           final probability=family=='independent' ? .2 : family=='shift' && i>=120
               ? (previous ? .05 : .65) : (previous ? .8 : .05);
           y.add(r.nextDouble()<probability);
         }
         final model=BreachModel(y.sublist(0,120));
-        for(var i=120;i<180;i++){
+        for(var i=120;i<240;i++){
           final actual=y[i]?1:0;
           final e=model.predict(y[i-2],y[i-1])-actual;
           final b=model.prior-actual;
           loss+=e*e;
           base+=b*b;
         }
-        if(forecast(y).contains('Brier')) shown++;
+        if(forecast(y.sublist(0,180)).startsWith('Experimental')){
+          shown++;
+          for(var i=180;i<240;i++){
+            final truth=y[i]?1:0;
+            final diff=model.predict(y[i-2],y[i-1])-truth;
+            final b=model.prior-truth;
+            future+=diff*diff;
+            futureBase+=b*b;
+          }
+        }
       }
-      print('RC6_METRIC $family model=${loss/6000} baseline=${base/6000} shown=$shown');
-      if(family=='clustered') expect(loss,lessThan(base));
+      print('RC6_METRIC $family model=${loss/6000} baseline=${base/6000} shown=$shown future=${shown==0?'NA':future/(60*shown)} futureBase=${shown==0?'NA':futureBase/(60*shown)}');
+      if(family=='clustered'){expect(loss,lessThan(base));expect(shown,greaterThan(0));expect(future,lessThan(futureBase));}
       if(family=='shift') expect(loss,greaterThan(base));
     }
     var tp=0,fp=0;
