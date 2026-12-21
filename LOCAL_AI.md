@@ -27,6 +27,6 @@ Use an authenticated HTTPS deployment with a trusted certificate, rate limits, a
 
 ## How retrieval works
 
-The backend selects a curated note for each status and adds recovery, timing and evidence limits when relevant. The model receives those notes, the numbered summaries and up to four questions. Prior answers are not sent. Retrieval is deterministic and uses no vector database. Reopen Reports when the monitored services change. The model cannot see hostnames, timestamps or phone metrics unless you enter them yourself. Keep secrets and identifying details out of questions.
+The backend selects a curated note for each status and adds recovery, timing and evidence limits when relevant. Ollama receives those notes, numbered status codes, counts, incident flags and up to four questions. The phone sends p95 to the trusted backend but the Ollama prompt omits this measurement because no corresponding latency limit is supplied. Prior answers are not sent. Retrieval is deterministic and uses no vector database. Reopen Reports when the monitored services change. The model cannot see hostnames, timestamps or phone metrics unless you enter them yourself. Keep secrets and identifying details out of questions.
 
 Only use a downloaded local model tag. The Ollama adapter uses a fixed loopback address and never retries against a cloud provider. The normal compatible and Gemini modes are separate server configurations. Review evidence and confirm hypotheses before acting.

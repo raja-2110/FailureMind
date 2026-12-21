@@ -15,6 +15,7 @@ def demo():
             print('Synthetic HTTP',code, result['engine'])
             print(result['answer'])
             words=result['answer'].lower()
+            assert '280' not in words and 'slow response' not in words, 'Unsupported latency inference'
             expected=('log','upstream') if code==503 else ('rate','retry-after','requests','polling')
             assert str(code) in words and any(term in words for term in expected), 'Missing status-specific guidance'
             print('Evidence:',*result['references'],sep='\n')

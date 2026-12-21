@@ -34,6 +34,7 @@ class LocalTests(unittest.TestCase):
         self.assertIn('[RECOVERY]',json.loads(args[2])['messages'][1]['content'])
         user=json.loads(args[2])['messages'][1]['content']
         self.assertIn('HTTP 503',user)
+        self.assertNotIn('250',user)
         self.assertIn('Why?',user)
         self.assertIn('How do I verify recovery?',user)
 
