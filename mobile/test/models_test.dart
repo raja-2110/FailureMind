@@ -11,6 +11,13 @@ void main(){
     expect(detectDelay(List.filled(15,300),1500)!.flagged,isTrue);
     expect(detectDelay(List.filled(15,300),20)!.flagged,isFalse);
   });
+  test('HTTP evidence stays separate from response anomalies',(){
+    final service=exampleTrace();
+    expect(verification(service),contains('three breaches'));
+    service.record((code:429,ms:20,at:DateTime.utc(2027)));
+    expect(verification(service),contains('Rate limit'));
+    expect(latencyEvidence(service),contains('paused'));
+  });
   test('headroom deductions and missing metrics',(){
     expect(resourceScore({}),contains('incomplete'));
     expect(resourceScore({'low':true,'free':5,'disk':100,'cpu':10}),contains('25/100'));
@@ -24,7 +31,7 @@ void main(){
   test('reproducible synthetic evaluation',(){
     for(final family in ['clustered','independent','shift']){
       var loss=0.0,base=0.0;
-      var shown=0;
+      var shown=0, validationCount=0, futureCount=0;
       var future=0.0, futureBase=0.0;
       for(var seed=0;seed<100;seed++){
         final r=Random(seed+601);
@@ -36,7 +43,8 @@ void main(){
           y.add(r.nextDouble()<probability);
         }
         final model=BreachModel(y.sublist(0,120));
-        for(var i=120;i<240;i++){
+        for(var i=120;i<180;i++){
+          validationCount++;
           final actual=y[i]?1:0;
           final e=model.predict(y[i-2],y[i-1])-actual;
           final b=model.prior-actual;
@@ -46,6 +54,7 @@ void main(){
         if(forecast(y.sublist(0,180)).startsWith('Experimental')){
           shown++;
           for(var i=180;i<240;i++){
+            futureCount++;
             final truth=y[i]?1:0;
             final diff=model.predict(y[i-2],y[i-1])-truth;
             final b=model.prior-truth;
@@ -54,7 +63,10 @@ void main(){
           }
         }
       }
-      print('RC6_METRIC $family model=${loss/6000} baseline=${base/6000} shown=$shown future=${shown==0?'NA':future/(60*shown)} futureBase=${shown==0?'NA':futureBase/(60*shown)}');
+      expect(validationCount,6000);
+      expect(futureCount,shown*60);
+      expect(loss/validationCount,inInclusiveRange(0,1));
+      print('RC6_METRIC $family model=${loss/validationCount} baseline=${base/validationCount} shown=$shown future=${shown==0?'NA':future/futureCount} futureBase=${shown==0?'NA':futureBase/futureCount}');
       if(family=='clustered'){expect(loss,lessThan(base));expect(shown,greaterThan(0));expect(future,lessThan(futureBase));}
       if(family=='shift') expect(loss,greaterThan(base));
     }

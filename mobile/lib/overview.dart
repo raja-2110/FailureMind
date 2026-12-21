@@ -39,7 +39,19 @@ class ServiceOverview extends StatelessWidget {
           Text(state, style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w700)),
           if (open > 0 && pending > 0) Text('$pending awaiting checks'),
           if (total > 0) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Wrap(spacing: 12, runSpacing: 6, children: [
+              for (final group in [
+                (passed, 'passed', Colors.tealAccent),
+                (failed, 'breached', Colors.orangeAccent),
+              ])
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.circle, size: 8, color: group.$3),
+                  const SizedBox(width: 5),
+                  Text('${group.$1} ${group.$2}', style: const TextStyle(fontSize: 12)),
+                ]),
+            ]),
+            const SizedBox(height: 8),
             Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text('${(100 * ratio).toStringAsFixed(1)}% passed',
                   style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -51,7 +63,7 @@ class ServiceOverview extends StatelessWidget {
               tween: Tween<double>(begin: 0, end: ratio),
               builder: (_, value, child) => LinearProgressIndicator(
                 value: value, minHeight: 7, borderRadius: BorderRadius.circular(6),
-                color: Colors.tealAccent, backgroundColor: const Color(0xff42536b),
+                color: Colors.tealAccent, backgroundColor: Colors.orangeAccent,
                 semanticsLabel: 'Sampled check pass rate',
               ),
             ),

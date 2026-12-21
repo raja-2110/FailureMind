@@ -28,6 +28,22 @@ Service exampleTrace() {
   return s;
 }
 
+String verification(Service s) {
+  if (s.rows.isEmpty) return 'Run the first check to collect evidence.';
+  final r = s.rows.first;
+  if (r.code == 0) return 'No HTTP response. Compare another network. DNS, TLS or a local connection problem could prevent a response.';
+  if (r.code == 429) return 'Rate limit response. Pause polling and review the allowed request rate.';
+  if (r.code == 401 || r.code == 403) return 'The host responded but access was denied. Confirm the endpoint allows a public health check.';
+  if (r.code >= 500) return 'HTTP ${r.code}. The server or an upstream dependency returned an error. Compare incident times with server logs.';
+  if (r.code >= 400) return 'HTTP ${r.code}. Verify the requested route before treating this as a host outage.';
+  if (s.outcomes.last) return 'The response breached the sampled latency limit. Compare another network before changing the limit.';
+  if (s.open) return 'One healthy response. A second consecutive pass closes the incident.';
+  if (s.outcomes.reversed.take(10).where((b)=>b).length >= 3) {
+    return 'At least three breaches in ten checks. Compare the timings with deployments and upstream incidents.';
+  }
+  return 'No open incident. Review any unusual response times above before making changes.';
+}
+
 class PredictionLab extends StatefulWidget {
   final List<Service> services;
   const PredictionLab(this.services,{super.key});
@@ -63,7 +79,7 @@ class _PredictionLabState extends State<PredictionLab> {
         panel('Response time',latencyEvidence(s),Icons.timer_outlined,Colors.tealAccent),
         panel('Next check',forecast(s.outcomes),Icons.insights,Colors.lightBlueAccent),
         panel('What to verify',[
-          s.investigation,
+          verification(s),
           if(s.rows.isNotEmpty && s.rows.first.code>=300 && s.rows.first.code<400) 'Only the redirect response was checked.',
           if(shared!=null) 'Across monitored hosts\n$shared',
           if(demo) 'The last request passed its limit but was unusually slow. Earlier errors recur in clusters.',

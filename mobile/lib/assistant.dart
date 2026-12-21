@@ -9,7 +9,7 @@ String answer(List<Service> fleet, Service s, String input) {
   if (s.rows.isEmpty) return 'Run a check on Services first.';
   final row = s.rows.first;
   if (RegExp(r'isolation|anomaly|unusual|maintenance').hasMatch(q)) {
-    return '${latencyEvidence(s)}\n${s.investigation}';
+    return '${latencyEvidence(s)}\n${verification(s)}';
   }
   if (RegExp(r'crash|battery|memory|phone|ram\b').hasMatch(q)) {
     return 'These checks cover HTTPS only. Open Apps for Android exit records or Device for phone readings.';
@@ -24,6 +24,7 @@ String answer(List<Service> fleet, Service s, String input) {
     if (row.code == 0) return 'The last connection produced no HTTP response. There is no response latency to compare.';
     final previous = s.rows.skip(1).where((r) => r.code >= 200 && r.code < 400)
         .map((r) => r.ms).toList()..sort();
+    if (previous.length >= 12 || row.code < 200 || row.code >= 400) return latencyEvidence(s);
     final latest = 'Latest response in ${row.ms} ms. Current limit ${s.limit} ms.';
     if (previous.length < 5) return '$latest Collect five earlier HTTP successes for a baseline.';
     final median = previous[previous.length ~/ 2];
