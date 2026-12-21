@@ -6,7 +6,7 @@ from visible_target import visible_target
 from pathlib import Path
 from xml.etree import ElementTree
 
-PACKAGE = 'dev.failuremind.rc4'
+PACKAGE = 'dev.failuremind.rc5'
 JOB = '84321'
 
 
@@ -58,11 +58,11 @@ def capture(name):
 previous = Path('previous/FailureMind-RC3.apk')
 if previous.exists():
     adb('install', '-r', str(previous))
-adb('install', '-r', 'apk/FailureMind-RC4-Preview4.apk')
+adb('install', '-r', 'apk/FailureMind-RC5.apk')
 if previous.exists():
     for package in ('dev.failuremind.failuremind', PACKAGE):
         assert shell('pm', 'path', package).startswith('package:')
-    print('Both RC3 and RC4 are installed')
+    print('Both RC3 and RC5 are installed')
 shell('svc', 'power', 'stayon', 'true')
 shell('settings', 'put', 'system', 'screen_off_timeout', '1800000')
 shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')
@@ -80,7 +80,7 @@ assert 'AppReviewJob' in shell('dumpsys', 'jobscheduler')
 assert not notified()
 shell('input', 'keyevent', '3')
 burst()
-while not notified() and time.monotonic() - start < 1320:
+while not notified() and time.monotonic() - start < 360:
     time.sleep(15)
 natural = notified()
 print('Natural notification observed:', natural, 'after', round(time.monotonic()-start), 'seconds')
@@ -107,6 +107,6 @@ time.sleep(3)
 capture('stopped')
 assert not notified()
 current = shell('dumpsys', 'jobscheduler').split('Job history:')[0]
-assert not any('JOB #' in line and '/84321:' in line and 'AppReviewJob' in line for line in current.splitlines())
+assert not any('JOB #' in line and ('/84321:' in line or '/84322:' in line) and 'AppReviewJob' in line for line in current.splitlines())
 print('Controlled duplicate prevention, repeat activity and cancellation passed')
-assert natural, 'No natural alert within 22 minutes'
+assert natural, 'No natural alert within 6 minutes'

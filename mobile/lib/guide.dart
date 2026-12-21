@@ -15,7 +15,7 @@ class Guide extends StatelessWidget {
     ];
     return Scaffold(appBar:AppBar(title:const Text('Privacy and help')),body:SafeArea(
       child:ListView(padding:const EdgeInsets.all(16),children:[
-        const Text('FAILUREMIND   /   1.0 RC4 Preview 4',style:TextStyle(letterSpacing:1.4,color:Colors.tealAccent)),
+        const Text('FAILUREMIND   /   1.0 RC5',style:TextStyle(letterSpacing:1.4,color:Colors.tealAccent)),
         const SizedBox(height:12),
         for(final section in sections) Card(child:Padding(padding:const EdgeInsets.all(18),
           child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

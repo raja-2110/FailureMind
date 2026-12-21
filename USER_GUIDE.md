@@ -1,8 +1,16 @@
-# FailureMind 1.0 RC4 Preview 4 | Android guide
+# FailureMind 1.0 RC5 | Android guide
 
 ## Keep RC3 installed
 
-The RC4 preview installs separately as FailureMind RC4 (dev.failuremind.rc4). Open that icon. RC3 retains its own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
+The RC5 preview installs separately as FailureMind RC5 (dev.failuremind.rc5). Open that icon. RC3 and RC4 retain its own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
+
+## Offline assistant
+
+Tap the sparkles in the top bar. On an empty installation, choose Try sample incident. Ask “What happened?” and compare the recorded 32 seconds with the historical pass rate. Tap bars to inspect individual checks. The assistant uses the latest saved snapshot for each service. Reopen it to refresh. It uses local rules and keeps up to eight turns in memory. Unsupported questions receive topic suggestions. Optional cloud questions remain separate in Reports.
+
+## Background activity reviews
+
+After opting in to watch one app, Android receives a request for an early review followed by periodic checks. Open Apps and refresh to see the last completed review. A check can complete without an alert. Three short sessions in ten minutes can trigger an alert even during normal navigation. Stop cancels both jobs. Timing depends on Android and power settings.
 
 ## First review walkthrough
 
@@ -24,7 +32,7 @@ Tap the heartbeat icon at the top left to open Phone check. Wait for seven resul
 
 ## Install
 
-Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC4-Preview4.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
+Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC5.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
 
 This evaluation APK uses temporary signing. Android may reject an update from a different signing key. Before removing an old installation, export any needed reports. Uninstalling erases app data and reports cannot restore monitoring history. A physical phone upgrade has not been verified.
 

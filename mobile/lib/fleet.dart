@@ -1,3 +1,4 @@
+import 'assistant.dart';
 import 'overview.dart';
 import 'shared_failure.dart';
 import 'app_review.dart';
@@ -353,6 +354,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
       appBar: AppBar(title: const Text('FailureMind',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:-0.6)),
         leading: IconButton(tooltip:'Phone check',icon:const Icon(Icons.monitor_heart_outlined,color:Colors.tealAccent),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PhoneCheck()))),
         actions:[
+          IconButton(tooltip:'Offline assistant', icon:const Icon(Icons.auto_awesome_outlined), onPressed:ready?()=>Navigator.push(context, MaterialPageRoute(builder:(_)=>OfflineAssistant(services))):null),
           IconButton(tooltip:'Open notifications',onPressed:ready?openInbox:null,
             icon:Badge(isLabelVisible:notices(services,historyLog).any((n)=>n.time.isAfter(seen)),
               child:const Icon(Icons.notifications_outlined))),
@@ -467,7 +469,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             })),
           const Divider(),
           ListTile(leading:const Icon(Icons.privacy_tip_outlined),
-            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC4 Preview 4'),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC5'),
             onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
           Text('Connections',style:Theme.of(context).textTheme.titleLarge),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),

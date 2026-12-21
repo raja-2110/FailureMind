@@ -1,4 +1,4 @@
-# FailureMind 1.0 RC4 Preview 4 • Android reliability monitor
+# FailureMind 1.0 RC5 • Android reliability monitor
 
 [Start here](USER_GUIDE.md) · [Release notes](RELEASE_NOTES.md)
 
@@ -8,7 +8,7 @@ The Android app can monitor HTTPS services and local device metrics without a la
 
 ## Release candidate
 
-Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC4 preview packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
+Run the GitHub Actions workflow for source checks, APK generation, Android 13 smoke testing and the checksummed evaluation bundle. Only a main-branch push with the explicit RC5 packaging commit message can create a draft. Distribution, deployment and owner signing remain separate.
 
 ## Version 0.9
 
@@ -66,7 +66,7 @@ For Gemini, set FM_AI_PROVIDER to gemini, set FM_AI_MODEL to a chat model availa
 
 ### Build verification
 
-The Actions artifact includes FailureMind-RC4-Preview4.apk and SHA256SUMS. Compare Get-FileHash .\\FailureMind-RC4-Preview4.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
+The Actions artifact includes FailureMind-RC5.apk and SHA256SUMS. Compare Get-FileHash .\\FailureMind-RC5.apk -Algorithm SHA256 to the included digest. This is a test build. Before distribution use an owner-controlled signing key, verify upgrade compatibility and test notification delivery, background timing and TLS on physical devices.
 
 ## Version 0.4
 

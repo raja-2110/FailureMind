@@ -68,6 +68,7 @@ class _AppReviewState extends State<AppReview> with WidgetsBindingObserver {
   static const channel=MethodChannel('failuremind/alerts');
   Map<String,String> apps={};
   String? selected,watch,error;
+  int lastReview = 0;
   String filter='';
   bool access=false,loading=true;
   int generation=0;
@@ -101,6 +102,7 @@ class _AppReviewState extends State<AppReview> with WidgetsBindingObserver {
       if(data==null) throw StateError('unavailable');
       if(pkg==null) apps=Map<String,String>.from(data['apps']);
       watch=data['watch'];
+      lastReview = data['lastReview'] as int? ?? 0;
       exits=(data['exits'] as List?)?.cast<Map>();
       access=data['access']==true;
       times=(data['times'] as List?)?.cast<int>();
@@ -167,7 +169,9 @@ class _AppReviewState extends State<AppReview> with WidgetsBindingObserver {
       ],
       OutlinedButton.icon(onPressed:analyze,icon:const Icon(Icons.article_outlined),label:const Text('Read a crash report')),
       if(watch!=null) Card(child:ListTile(title:Text('Watching ${apps[watch]??watch}'),
-        subtitle:Text(access?'Periodic review enabled':'Paused until Usage Access is restored'),
+        subtitle:Text(!access ? 'Paused until Usage Access is restored'
+          : lastReview == 0 ? 'Waiting for the first Android review'
+          : 'Last review • ${DateTime.fromMillisecondsSinceEpoch(lastReview).toString().split(".").first}'),
         trailing:TextButton(onPressed:()=>action('watchApp'),child:const Text('Stop')))),
       const SizedBox(height:12),
       if(selected==null)...[
@@ -193,7 +197,7 @@ class _AppReviewState extends State<AppReview> with WidgetsBindingObserver {
               const Text('Counts activities paused within five seconds. This is a screening rule, not a crash prediction.'),
             ]))),
             if(watch==null) ...[
-              const Text('Optional periodic alerts save this package name and a timestamp on your phone. Android decides when to check, typically every 15 minutes or longer. Stop removes the watch.'),
+              const Text('Optional periodic alerts save this package name and a timestamp on your phone. One early check is requested. Android controls later checks at intervals of 15 minutes or longer. Stop removes the watch.'),
               FilledButton(onPressed:()=>action('watchApp',pkg:selected),child:const Text('Watch for repeated activity')),
             ],
             if(recent.isNotEmpty) const Text('Latest sessions · up to 20'),

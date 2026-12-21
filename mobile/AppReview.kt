@@ -56,15 +56,18 @@ fun appReview(c: Context, pkg: String?): Map<String, Any?> {
     val access = allowed(c)
     val times = if (access && pkg != null) runCatching { switches(c,pkg,now) }.getOrNull() else null
     return mapOf("apps" to apps, "access" to access, "exits" to exits,
+        "lastReview" to c.getSharedPreferences("review",0).getLong("lastReview",0),
         "times" to times, "watch" to c.getSharedPreferences("review",0).getString("watch",null))
 }
 
 private const val JOB = 84321
+private const val FIRST = 84322
 @Synchronized fun watchApp(c: Context, pkg: String?): Boolean {
     val scheduler = c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
     val prefs = c.getSharedPreferences("review",0)
     if (pkg == null) {
         scheduler.cancel(JOB)
+        scheduler.cancel(FIRST)
         prefs.edit().clear().apply()
         (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(JOB)
         return true
@@ -73,14 +76,18 @@ private const val JOB = 84321
     val job = JobInfo.Builder(JOB,ComponentName(c,AppReviewJob::class.java))
         .setPeriodic(900000L).setPersisted(true).build()
     if (scheduler.schedule(job) != JobScheduler.RESULT_SUCCESS) return false
-    prefs.edit().putString("watch",pkg).putLong("since",System.currentTimeMillis()).apply()
+    // One early review while Android independently schedules recurring work.
+    val initial = JobInfo.Builder(FIRST,ComponentName(c,AppReviewJob::class.java))
+        .setMinimumLatency(60000L).setOverrideDeadline(180000L).build()
+    runCatching { scheduler.schedule(initial) }
+    prefs.edit().remove("lastReview").putString("watch",pkg).putLong("since",System.currentTimeMillis()).apply()
     return true
 }
 
 class AppReviewJob : JobService() {
-    @Volatile private var current: JobParameters? = null
+    private val active = mutableMapOf<Int, JobParameters>()
     override fun onStartJob(params: JobParameters): Boolean {
-        current = params
+        active[params.jobId] = params
         Thread {
             runCatching {
                 val prefs = getSharedPreferences("review",0)
@@ -88,6 +95,12 @@ class AppReviewJob : JobService() {
                 if (!allowed(this)) return@runCatching
                 val since = prefs.getLong("since",Long.MAX_VALUE)
                 val times = switches(this,pkg,System.currentTimeMillis()).filter { it > since }
+                android.os.Handler(mainLooper).post {
+                    if (active[params.jobId] === params && prefs.getString("watch",null)==pkg &&
+                        prefs.getLong("since",0L)==since) {
+                        prefs.edit().putLong("lastReview", System.currentTimeMillis()).apply()
+                    }
+                }
                 if (times.windowed(3).none { it.last() - it.first() <= 600000L }) return@runCatching
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                 if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
@@ -99,8 +112,11 @@ class AppReviewJob : JobService() {
                     .setContentText("Open Apps to review. This can be normal switching.")
                     .setAutoCancel(true).setContentIntent(tap).build()
                 android.os.Handler(mainLooper).post {
-                    if (current === params && prefs.getString("watch",null)==pkg &&
+                    if (active[params.jobId] === params && prefs.getString("watch",null)==pkg &&
                         prefs.getLong("since",0L)==since && allowed(this)) {
+                        if (Build.VERSION.SDK_INT >= 24 && !manager.areNotificationsEnabled()) return@post
+                        if (Build.VERSION.SDK_INT >= 26 &&
+                            manager.getNotificationChannel("reviews")?.importance == NotificationManager.IMPORTANCE_NONE) return@post
                         runCatching { manager.notify(JOB,note) }.onSuccess {
                             prefs.edit().putLong("since",times.last()).apply()
                         }
@@ -108,13 +124,13 @@ class AppReviewJob : JobService() {
                 }
             }
             android.os.Handler(mainLooper).post {
-                if (current === params) { current = null; jobFinished(params,false) }
+                if (active[params.jobId] === params) { active.remove(params.jobId); jobFinished(params,false) }
             }
         }.start()
         return true
     }
     override fun onStopJob(params: JobParameters): Boolean {
-        current = null
+        if (active[params.jobId] === params) active.remove(params.jobId)
         return false
     }
 }
