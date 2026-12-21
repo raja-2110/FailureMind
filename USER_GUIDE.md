@@ -1,8 +1,8 @@
-# FailureMind 1.0 RC6 | Android guide
+# FailureMind 1.0 RC7 | Android guide
 
 ## Keep RC3 installed
 
-The RC6 preview installs separately as FailureMind RC6 (dev.failuremind.rc6). Open that icon. RC3, RC4 and RC5 retain their own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
+The RC7 preview installs separately as FailureMind RC7 (dev.failuremind.rc7). Open that icon. RC3 through RC6 retain their own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
 
 ## Prediction lab
 
@@ -36,7 +36,7 @@ Tap the heartbeat icon at the top left to open Phone check. Wait for seven resul
 
 ## Install
 
-Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC6.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
+Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC7.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
 
 This evaluation APK uses temporary signing. Android may reject an update from a different signing key. Before removing an old installation, export any needed reports. Uninstalling erases app data and reports cannot restore monitoring history. A physical phone upgrade has not been verified.
 
@@ -68,3 +68,9 @@ Use your own trusted HTTPS server. Viewer access, telemetry ingestion and report
 - No battery estimate? Collect three unplugged samples spanning at least 15 minutes with a decline of two percentage points.
 - No risk estimate? The service model needs 60 checks and must pass its local comparison. A withheld estimate does not imply zero risk.
 - Access denied? Check the selected HTTPS origin and token role. USB mode is only in the debug build.
+
+## RC7 demonstration
+
+Open Reports → Incident brief on a fresh phone for a labelled simulation. With measured services it shows a local rule-based brief instead. This remains available without a server.
+
+For a generated explanation, configure a trusted HTTPS server following LOCAL_AI.md. Check a service you operate. Open Reports, choose a question and tap Ask AI. Review the payload and confirm the origin and report token. Evidence used shows exactly which numeric summary and matching notes accompanied the local model request. Save AI report exports that snapshot and the model response. The standard PDF font replaces unsupported characters with question marks. The report can contain model-generated text derived from your questions. Review before sharing.

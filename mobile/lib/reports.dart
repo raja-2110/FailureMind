@@ -1,3 +1,4 @@
+import 'brief.dart';
 import 'prediction.dart';
 import 'replay.dart';
 import 'coach.dart';
@@ -51,7 +52,7 @@ class Reports extends StatefulWidget {
 class _ReportsState extends State<Reports> {
   bool working = false;
   String result = '';
-  final chat = <({String question,String answer})>[];
+  final chat = <({String question,String answer,String engine,List<String> references,List<Map<String,dynamic>> evidence})>[];
   final question = TextEditingController();
 
   @override
@@ -60,10 +61,10 @@ class _ReportsState extends State<Reports> {
     super.dispose();
   }
 
-  Future<void> export() async {
+  Future<void> export({String? explanation, List<Map<String,dynamic>>? evidence}) async {
     setState(() => working=true);
     try {
-      final bytes=await reliabilityPdf(summaries);
+      final bytes=await reliabilityPdf(evidence ?? summaries, explanation: explanation);
       if(!mounted) return;
       const channel=MethodChannel('failuremind/alerts');
       final ok=await channel.invokeMethod<bool>('exportPdf',bytes);
@@ -117,7 +118,7 @@ class _ReportsState extends State<Reports> {
       title: Text(mode),
       content: SingleChildScrollView(child: Column(mainAxisSize:MainAxisSize.min,children:[
         Text(read ? 'Read the latest shared summary. Local history stays unchanged.'
-          : ai ? 'Send summaries and up to four questions to your server and AI provider. Review for secrets. Charges may apply.'
+          : ai ? 'Your server receives numbered summaries and up to four questions. It may use Ollama or a paid cloud model. Check the server configuration and review the payload first.'
           : 'Replace the shared server report with these numbered summaries.'),
         if (!read) ExpansionTile(title:const Text('Review payload'),children:[SelectableText(jsonEncode(payload))]),
         TextField(decoration:const InputDecoration(labelText:'Trusted HTTPS origin'),onChanged:(v)=>server=v),
@@ -151,6 +152,7 @@ class _ReportsState extends State<Reports> {
         return switch(response.statusCode) {
           401 => 'Report access denied. Verify the report token.',
           404 => 'No report or endpoint found.',
+          502 => 'Model unavailable. Check the server and installed model. Local briefs still work.',
           503 => 'AI provider disabled. Use local investigation.',
           _ => 'Server returned HTTP ${response.statusCode}.',
         };
@@ -159,7 +161,10 @@ class _ReportsState extends State<Reports> {
       if (ai) {
         if(mounted){
           chatOrigin=uri.origin;
-          chat.add((question:questions.last,answer:data['answer'] as String));
+          chat.add((question:questions.last,answer:data['answer'] as String,
+            engine:data['engine'] as String? ?? 'Configured provider',
+            references:(data['references'] as List? ?? []).whereType<String>().take(12).toList(),
+            evidence:report));
           if(chat.length>8) chat.removeAt(0);
           question.clear();
         }
@@ -171,7 +176,7 @@ class _ReportsState extends State<Reports> {
         [for(int i=0;i<items.length;i++) 'Service ${i+1}\n${describe(items[i])}'].join('\n\n');
     }
     try {
-      result=await request().timeout(const Duration(seconds:18));
+      result=await request().timeout(Duration(seconds:ai?100:18));
     } on FormatException {
       result='Check the HTTPS origin, token and server response.';
     } catch (_) {
@@ -192,6 +197,9 @@ class _ReportsState extends State<Reports> {
         label: const Text('Replay a 32-second outage'),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Replay())),
       ),
+      OutlinedButton.icon(icon:const Icon(Icons.article_outlined),
+        label:const Text('Incident brief'),
+        onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>IncidentBrief(list)))),
       if (list.isNotEmpty) Coach(list),
           OutlinedButton.icon(icon:const Icon(Icons.insights),label:const Text('Prediction lab'),
             onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>PredictionLab(widget.services)))),
@@ -236,7 +244,7 @@ class _ReportsState extends State<Reports> {
           await Clipboard.setData(ClipboardData(text:report));
           if(mounted) setState(()=>local='Numbered report copied');
         }),
-      if(list.isNotEmpty) FilledButton.icon(onPressed:working?null:export,
+      if(list.isNotEmpty) FilledButton.icon(onPressed:working?null:()=>export(),
         icon:const Icon(Icons.picture_as_pdf_outlined),label:const Text('Save offline PDF')),
       if(local.isNotEmpty) Text(local),
       const Divider(height:32),
@@ -248,8 +256,17 @@ class _ReportsState extends State<Reports> {
         for(final turn in chat) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(turn.question,style:const TextStyle(color:Colors.tealAccent)),
-            const Text('AI hypothesis • verify against logs'),
+            Text('${turn.engine} • AI hypothesis • verify against logs'),
             SelectableText(turn.answer),
+            ExpansionTile(title:const Text('Evidence used'),children:[
+              for(final (i,m) in turn.evidence.indexed)
+                Text('Service ${i+1} • ${describe(m)}'),
+              for(final ref in turn.references) ListTile(title:Text(ref)),
+            ]),
+            TextButton.icon(icon:const Icon(Icons.picture_as_pdf_outlined),
+              onPressed:working?null:()=>export(evidence:turn.evidence,
+                explanation:[turn.engine,turn.answer,...turn.references].join('\n')),
+              label:const Text('Save AI report')),
           ]))),
         if(chat.isNotEmpty) Text('Conversation server • $chatOrigin'),
         if(chat.isNotEmpty) TextButton(onPressed:working?null:()=>setState((){chat.clear();chatOrigin=null;question.clear();result="";}),child:const Text('Clear chat')),

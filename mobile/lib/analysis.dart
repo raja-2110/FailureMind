@@ -64,11 +64,11 @@ class TrendCard extends StatelessWidget {
   }
 }
 
-Future<Uint8List> reliabilityPdf(List<Map<String,dynamic>> summaries) async {
+Future<Uint8List> reliabilityPdf(List<Map<String,dynamic>> summaries, {String? explanation}) async {
   final doc=pw.Document(title:'FailureMind reliability report');
   final now=DateTime.now().toUtc().toIso8601String();
   doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,margin:const pw.EdgeInsets.all(38),
-    footer:(context)=>pw.Text('FailureMind 1.0 RC6    /    ${context.pageNumber}',style:const pw.TextStyle(fontSize:9)),
+    footer:(context)=>pw.Text('FailureMind 1.0 RC7    /    ${context.pageNumber}',style:const pw.TextStyle(fontSize:9)),
     build:(context)=>[
       pw.Text('FAILUREMIND',style:pw.TextStyle(color:PdfColors.teal800,fontWeight:pw.FontWeight.bold)),
       pw.SizedBox(height:10),
@@ -79,6 +79,14 @@ Future<Uint8List> reliabilityPdf(List<Map<String,dynamic>> summaries) async {
       pw.SizedBox(height:12),
       for(int i=0;i<summaries.length;i++) pdfRow(i+1,summaries[i]),
       pw.SizedBox(height:16),
+      if(explanation!=null)...[
+        pw.Text('AI assessment and retrieved guidance',style:pw.TextStyle(fontWeight:pw.FontWeight.bold)),
+        pw.Text('Verify hypotheses against logs. Measurements reflect the snapshot submitted for this answer.'),
+        for(final part in RegExp(r'.{1,320}',dotAll:true).allMatches(
+            explanation.replaceAll(RegExp(r'[^ -~\n]'),'?').replaceAllMapped(RegExp(r'\S{60}'),(m)=>'${m[0]} ')))
+          pw.Text(part[0]!),
+        pw.SizedBox(height:12),
+      ],
       pw.Text('Breach criteria: no response, HTTP error, or latency reaching the configured limit at check time. Two consecutive healthy results resolve an incident.'),
     ]));
   return doc.save();
