@@ -48,7 +48,7 @@ class ServiceOverview extends StatelessWidget {
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.circle, size: 8, color: group.$3),
                   const SizedBox(width: 5),
-                  Text('${group.$1} ${group.$2}', style: const TextStyle(fontSize: 12)),
+                  Flexible(child: Text('${group.$1} ${group.$2}', style: const TextStyle(fontSize: 12))),
                 ]),
             ]),
             const SizedBox(height: 8),
