@@ -75,7 +75,9 @@ manifest.write_text(manifest.read_text(encoding="utf8").replace("@mipmap/ic_laun
 release = android / "app/src/release"
 release.mkdir(parents=True, exist_ok=True)
 (release / "AndroidManifest.xml").write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:usesCleartextTraffic="false"/>
+    <application android:usesCleartextTraffic="false">
+        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>
+    </application>
 </manifest>""", encoding="utf8")
 
 # Query only apps with a launcher entry. Android controls special usage access.

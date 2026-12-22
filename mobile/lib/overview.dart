@@ -29,7 +29,7 @@ class ServiceOverview extends StatelessWidget {
       padding:const EdgeInsets.all(17),
       decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),
         gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-          colors:[Color(0xff0d3649),Color(0xff162347),Color(0xff251e4c)]),
+          colors:[Color(0xff0d3649),Color(0xff251e4c)]),
         border:Border.all(color:const Color(0xff365878))),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Wrap(alignment:WrapAlignment.spaceBetween,spacing:8,runSpacing:4,children:[
@@ -49,7 +49,7 @@ class ServiceOverview extends StatelessWidget {
         if(total>0)...[
           const SizedBox(height:8),
           LinearProgressIndicator(value:ratio,backgroundColor:amber,color:mint,
-            minHeight:6,borderRadius:BorderRadius.circular(8),semanticsLabel:'Sampled check pass rate'),
+            minHeight:6,semanticsLabel:'Sampled check pass rate'),
           const SizedBox(height:7),
           Wrap(alignment:WrapAlignment.spaceBetween,spacing:8,children:[
             Text('$passed of $total checks'),
