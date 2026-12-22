@@ -1,3 +1,4 @@
+import 'midnight.dart';
 import 'prediction.dart';
 import 'assistant.dart';
 import 'overview.dart';
@@ -98,22 +99,30 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
   bool conserve = false;
   int get effectiveInterval => conserve && interval<120 ? 120 : interval;
 
-  Widget guide() => Card(child: Padding(padding:const EdgeInsets.all(20),child:Column(
+  Widget guide() => Container(
+    decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),
+      border:Border.all(color:const Color(0xff304a73)),
+      gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+        colors:[Color(0xff11384c),Color(0xff151f3b),Color(0xff29234e)])),
+    child: Padding(padding:const EdgeInsets.all(20),child:Column(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Icon(Icons.radar,size:48,color:Colors.tealAccent),
-      const SizedBox(height:12),
+      const Row(children:[Icon(Icons.radar,size:34,color:cyan),SizedBox(width:10),
+        Expanded(child:Text('QUICK START',style:smallCaps))]),
+      const SizedBox(height:16),
       Text('Your first check',style:Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height:10),
-      const Text('1. Add a read-only HTTPS health URL you control. Adding it checks only that endpoint.'),
-      const SizedBox(height:10),
-      const Text('2. Expand a service to set its latency limit. Open Device to see local health readings.'),
-      const SizedBox(height:10),
-      const Text('3. Settings controls scheduled checks and notifications. Both start off. Reports can be saved offline.'),
-      const SizedBox(height:14),
+      const Text('Add a read-only HTTPS endpoint you control, or try a simulated outage without a server.'),
+      const SizedBox(height:12),
+      const Text('Background checks and alerts start off. You can enable them in Settings.',style:TextStyle(color:muted,fontSize:13)),
+      const SizedBox(height:12),
+      Wrap(spacing:8,runSpacing:6,children:[
       FilledButton(onPressed:() async {
         setState(()=>welcome=false);
         await prefs?.setBool('intro7',true);
       },child:const Text('Get started')),
+      OutlinedButton.icon(icon:const Icon(Icons.play_arrow_rounded),label:const Text('Try demo'),
+        onPressed:()=>setState(()=>page=3)),
+      ]),
     ])));
 
   Future<void> editLimit(Service service) async {
@@ -349,13 +358,14 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
       if(aPin!=bPin) return aPin?-1:1;
       return services.indexOf(a).compareTo(services.indexOf(b));
     });
+    const tabs = [0,1,3,4,5,2];
     final count = services.where((s) => s.open).length;
     final diagnosis = page == 1 ? sharedFailure(services) : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('FailureMind',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:-0.6)),
-        leading: IconButton(tooltip:'Phone check',icon:const Icon(Icons.monitor_heart_outlined,color:Colors.tealAccent),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PhoneCheck()))),
+      appBar: AppBar(title: const FittedBox(fit:BoxFit.scaleDown,child:Text('FailureMind',style:TextStyle(fontWeight:FontWeight.bold,letterSpacing:-0.6))),
+        leading: IconButton(tooltip:'Phone check',icon:const Icon(Icons.monitor_heart_outlined,color:cyan),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PhoneCheck()))),
         actions:[
-          IconButton(tooltip:'Offline assistant', icon:const Icon(Icons.auto_awesome_outlined), onPressed:ready?()=>Navigator.push(context, MaterialPageRoute(builder:(_)=>OfflineAssistant(services))):null),
+          IconButton(tooltip:'Offline assistant', icon:const Icon(Icons.auto_awesome_rounded,color:violet), onPressed:ready?()=>Navigator.push(context, MaterialPageRoute(builder:(_)=>OfflineAssistant(services))):null),
           IconButton(tooltip:'Open notifications',onPressed:ready?openInbox:null,
             icon:Badge(isLabelVisible:notices(services,historyLog).any((n)=>n.time.isAfter(seen)),
               child:const Icon(Icons.notifications_outlined))),
@@ -363,7 +373,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           onPressed:()=>setState((){page=0;welcome=true;}))]),
       body: SafeArea(child: ListView(key:ValueKey(page),padding: const EdgeInsets.all(18), children: [
         Text(['Services','Incidents','Settings','Reports','Device health','App reliability'][page], style: Theme.of(context).textTheme.headlineLarge),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (!ready || busy) const LinearProgressIndicator(),
         if (page == 0) ...[
           if(welcome) guide(),
@@ -426,6 +436,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         if(page==4 && ready) DevicePanel(history:historyLog),
         if (page == 3) Reports(services, save: save),
         if (page == 2) ...[
+          const SectionLabel('Monitoring and alerts'),
           SwitchListTile(title: const Text('Background checks'),
             subtitle: const Text('All saved services • Android schedules about every 15 minutes or later. Uses network and battery.'),
             value: background, onChanged: services.isEmpty && !background ? null : (v) async {
@@ -470,11 +481,11 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
               schedule();
               await prefs?.setInt('interval',v);
             })),
-          const Divider(),
+          const SectionLabel('Privacy'),
           ListTile(leading:const Icon(Icons.privacy_tip_outlined),
-            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC7'),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC8'),
             onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
-          Text('Connections',style:Theme.of(context).textTheme.titleLarge),
+          const SectionLabel('Connections'),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),
             subtitle: const Text('Sign in with a viewer token'), onTap: () => configure(remote: true)),
           if(!kReleaseMode) ListTile(leading: const Icon(Icons.usb), title: const Text('USB development'),
@@ -482,14 +493,14 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           const Text('Opening a server pauses direct live checks. Return to Services to restart them.'),
         ],
       ])),
-      bottomNavigationBar: NavigationBar(labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize:11)),selectedIndex: page, onDestinationSelected: (v) => setState(() => page = v),
+      bottomNavigationBar: NavigationBar(labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize:11)),selectedIndex:tabs.indexOf(page), onDestinationSelected:(v)=>setState(()=>page=tabs[v]),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Services'),
           NavigationDestination(icon: Icon(Icons.warning_amber), label: 'Incidents'),
-          NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
           NavigationDestination(icon: Icon(Icons.insights), label: 'Reports'),
           NavigationDestination(icon:Icon(Icons.phone_android), label:'Device'),
           NavigationDestination(icon:Icon(Icons.apps), label:'Apps'),
+          NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
         ]),
     );
   }

@@ -1,3 +1,4 @@
+import 'midnight.dart';
 import 'prediction.dart';
 import 'package:flutter/material.dart';
 import 'monitor.dart';
@@ -131,8 +132,8 @@ class _OfflineAssistantState extends State<OfflineAssistant> {
                           onTap: () => setState(() => point = i),
                           child: Container(alignment: Alignment.bottomCenter, padding: const EdgeInsets.all(2),
                             color: point == i ? Colors.white12 : null,
-                            child: Container(height: 9 + 65 * (service.rows[i].ms / service.limit).clamp(0.0,1.0).toDouble(),
-                              color: service.outcomes[service.outcomes.length-1-i] ? Colors.orangeAccent : Colors.tealAccent))))),
+                            child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:280),height: 9 + 65 * (service.rows[i].ms / service.limit).clamp(0.0,1.0).toDouble(),
+                              color: service.outcomes[service.outcomes.length-1-i] ? amber : cyan))))),
                   ])),
                   Text('Check ${service.rows.length-point} • ${sample.code == 0 ? "No response" : "HTTP ${sample.code} • ${sample.ms} ms"}'),
                   Text(sample.at.toString().split('.').first),
@@ -142,17 +143,16 @@ class _OfflineAssistantState extends State<OfflineAssistant> {
                 for (final q in ['What happened?', 'Shared failures', 'Latency', 'Pass rate', 'Forecast risk', 'Anomaly check'])
                   ActionChip(label: Text(q), onPressed: () => ask(q)),
               ]),
-              for (final turn in turns) Card(child: Padding(padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(turn.$1, style: const TextStyle(color: Colors.tealAccent)),
-                  const SizedBox(height: 8), SelectableText(turn.$2),
-                ]))),
+              for (final turn in turns) ...[
+                Bubble(turn.$1,user:true),
+                Bubble(turn.$2),
+              ],
             ],
           ]))),
         if (service != null) Padding(padding: const EdgeInsets.all(12), child: TextField(
           controller: input, maxLength: 240, onSubmitted: ask, textInputAction: TextInputAction.send,
           decoration: InputDecoration(labelText: 'Ask about this service', counterText: '',
-            border: const OutlineInputBorder(), suffixIcon: IconButton(icon: const Icon(Icons.send),
+            border: const OutlineInputBorder(), suffixIcon: IconButton(icon: const Icon(Icons.send_rounded,color:cyan),
               tooltip: 'Ask offline', onPressed: () => ask(input.text))))),
       ])),
     );

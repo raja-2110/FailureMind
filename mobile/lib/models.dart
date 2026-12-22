@@ -68,16 +68,18 @@ class BreachModel {
   }
 }
 
-String forecast(List<bool> y) {
-  if (y.length < 60) return 'Learning • ${y.length}/60 checks';
+String forecast(List<bool> y) => riskEstimate(y).message;
+
+({String message, double? value}) riskEstimate(List<bool> y) {
+  if (y.length < 60) return (message:'Learning • ${y.length}/60 checks',value:null);
   final cut = y.length * 2 ~/ 3;
   final model = BreachModel(y.sublist(0,cut));
   final n = y.length-cut;
   final recent = y.skip(cut).where((v)=>v).length;
   if (model.counts.any((k)=>k<5) || recent==0 || recent==n) {
-    return 'Insufficient variation to validate a forecast';
+    return (message:'Insufficient variation to validate a forecast',value:null);
   }
-  if (recent<3 || n-recent<3) return 'Forecast withheld • need three passes and three breaches in validation';
+  if (recent<3 || n-recent<3) return (message:'Forecast withheld • need three passes and three breaches in validation',value:null);
   var loss = 0.0, base = 0.0, early = 0.0;
   for (int i=cut;i<y.length;i++) {
     final actual = y[i] ? 1 : 0;
@@ -88,16 +90,16 @@ String forecast(List<bool> y) {
     if (i == cut + n ~/ 2 - 1) early = loss-base;
   }
   if (loss > .9*base || early >= 0 || loss-base-early >= 0) {
-    return 'Forecast withheld • require 10% lower Brier error overall and improvement in both validation halves';
+    return (message:'Forecast withheld • require 10% lower Brier error overall and improvement in both validation halves',value:null);
   }
   final older = y[y.length-2], latest = y.last;
   final j = (older ? 2 : 0) + (latest ? 1 : 0);
   final p = model.predict(older,latest);
-  return 'Experimental • ${(p*100).round()}% next-check breach risk\n'
+  return (value:p,message:'Experimental • ${(p*100).round()}% next-check breach risk\n'
       'Last two: ${older ? "breach" : "pass"} → ${latest ? "breach" : "pass"}. '
       '${model.pairFails[j]} breaches after ${model.pairs[j]} similar training pairs. '
       'Smoothed toward the one-check estimate.\n'
-      'Brier ${(loss/n).toStringAsFixed(3)} vs ${(base/n).toStringAsFixed(3)} baseline • $n validation checks';
+      'Brier ${(loss/n).toStringAsFixed(3)} vs ${(base/n).toStringAsFixed(3)} baseline • $n validation checks');
 }
 
 String resourceScore(Map data) {

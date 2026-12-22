@@ -1,7 +1,8 @@
-# FailureMind 1.0.0-rc.7
+# FailureMind 1.0.0-rc.8
 
 Android ARM64 and x86-64 evaluation build. Use the included guide to install and verify the APK.
 
+- RC8 introduces the midnight theme, interactive pass-rate bars, new device gauges, revised navigation, chat bubbles and a redesigned report.
 - RC7 adds local Ollama support, status-based playbook retrieval, incident briefs and per-answer PDF export. The model runs on a separate computer.
 - RC6 adds Prediction lab, a local latency Isolation Forest, an order-two forecast and device resource scoring. Forecasts and anomaly flags are experimental.
 - RC5 adds the dedicated offline assistant, interactive response history, median-based latency comparisons, and an early scheduled app review with a last-run indicator. The preview has its own Android package.

@@ -1,3 +1,4 @@
+import 'midnight.dart';
 import 'insights.dart';
 import 'dart:async';
 import 'history.dart';
@@ -83,18 +84,17 @@ class _DevicePanelState extends State<DevicePanel> with WidgetsBindingObserver {
   }
 
   Widget meter(IconData icon,String name,String value,String detail,double? fraction,{bool warn=false}){
-    final color=warn?Colors.amber:const Color(0xff67e6cc);
-    return Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(
-      crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[Icon(icon,color:color),const SizedBox(width:10),
-          Expanded(child:Text(name)),Text(value,style:Theme.of(context).textTheme.titleLarge)]),
-        if(fraction!=null) ...[
-          const SizedBox(height:16),
-          LinearProgressIndicator(value:fraction.clamp(0.0,1.0).toDouble(),color:color,
-            minHeight:7,borderRadius:BorderRadius.circular(6)),
-        ],
-        const SizedBox(height:10),Text(detail),
-      ])));
+    final color=warn?amber:name=='Battery'?mint:name=='System RAM'?violet:cyan;
+    final gauge= fraction==null ? Icon(icon,color:color,size:30) : Dial(fraction,icon,color);
+    return Card(child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
+      gauge,const SizedBox(width:14),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
+          spacing:10,children:[Text(name,style:const TextStyle(color:muted)),Text(value,
+            style:TextStyle(fontSize:19,fontWeight:FontWeight.w700,color:color))]),
+        const SizedBox(height:5),Text(detail,style:Theme.of(context).textTheme.bodySmall),
+      ])),
+    ])));
   }
 
   String gib(num bytes)=>'${(bytes/1073741824).toStringAsFixed(1)} GiB';

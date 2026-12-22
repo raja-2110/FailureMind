@@ -46,23 +46,28 @@ jobs:
           cd mobile
           flutter pub get
           flutter analyze
-          flutter test
+          FM_SAMPLE_PDF=1 flutter test
           flutter test --reporter expanded test/models_test.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sample-report
+          path: mobile/sample-report.pdf
+          if-no-files-found: error
       - name: Build optimized ARM64 and x64 evaluation package
         run: |
           cd mobile
           flutter build apk --release --target-platform android-arm64,android-x64
           cd build/app/outputs/flutter-apk
-          mv app-release.apk FailureMind-RC7.apk
+          mv app-release.apk FailureMind-RC8.apk
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$tools" verify --verbose FailureMind-RC7.apk
-          unzip -tq FailureMind-RC7.apk
-          sha256sum FailureMind-RC7.apk > SHA256SUMS
+          "$tools" verify --verbose FailureMind-RC8.apk
+          unzip -tq FailureMind-RC8.apk
+          sha256sum FailureMind-RC8.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: FailureMind-RC7
+          name: FailureMind-RC8
           path: |
-            mobile/build/app/outputs/flutter-apk/FailureMind-RC7.apk
+            mobile/build/app/outputs/flutter-apk/FailureMind-RC8.apk
             mobile/build/app/outputs/flutter-apk/SHA256SUMS
           if-no-files-found: error
   emulator:
@@ -73,7 +78,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
-          name: FailureMind-RC7
+          name: FailureMind-RC8
           path: apk
       - run: cd apk && sha256sum -c SHA256SUMS
       - name: Allow the runner user to access the emulator accelerator
@@ -99,7 +104,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: FailureMind-RC7
+          name: FailureMind-RC8
           path: bundle
       - name: Verify and package the candidate
         run: |
@@ -111,25 +116,25 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: FailureMind-1.0.0-rc.7
+          name: FailureMind-1.0.0-rc.8
           path: bundle/
           if-no-files-found: error
   draft:
     needs: bundle
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Package FailureMind 1.0 RC7 for private evaluation'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Package FailureMind 1.0 RC8 for private evaluation'
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: FailureMind-1.0.0-rc.7
+          name: FailureMind-1.0.0-rc.8
       - name: Prepare private draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          gh release create v1.0.0-rc.7 --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "FailureMind 1.0 RC7" --notes-file RELEASE_NOTES.md FailureMind-RC7.apk SHA256SUMS USER_GUIDE.md RELEASE_NOTES.md SOURCE_COMMIT
+          gh release create v1.0.0-rc.8 --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" --title "FailureMind 1.0 RC8" --notes-file RELEASE_NOTES.md FailureMind-RC8.apk SHA256SUMS USER_GUIDE.md RELEASE_NOTES.md SOURCE_COMMIT
   preview-watch:
     if: github.event_name == 'push' && endsWith(github.event.head_commit.message, '[watch]')
     needs: android
@@ -144,7 +149,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: FailureMind-RC7
+          name: FailureMind-RC8
           path: apk
       - run: cd apk && sha256sum -c SHA256SUMS
       - uses: actions/download-artifact@v4

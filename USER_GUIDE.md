@@ -1,8 +1,8 @@
-# FailureMind 1.0 RC7 | Android guide
+# FailureMind 1.0 RC8 | Android guide
 
 ## Keep RC3 installed
 
-The RC7 preview installs separately as FailureMind RC7 (dev.failuremind.rc7). Open that icon. RC3 through RC6 retain their own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
+The RC8 preview installs separately as FailureMind RC8 (dev.failuremind.rc8). Open that icon. RC3 through RC7 retain their own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
 
 ## Prediction lab
 
@@ -36,7 +36,7 @@ Tap the heartbeat icon at the top left to open Phone check. Wait for seven resul
 
 ## Install
 
-Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC7.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
+Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC8.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
 
 This evaluation APK uses temporary signing. Android may reject an update from a different signing key. Before removing an old installation, export any needed reports. Uninstalling erases app data and reports cannot restore monitoring history. A physical phone upgrade has not been verified.
 
@@ -74,3 +74,7 @@ Use your own trusted HTTPS server. Viewer access, telemetry ingestion and report
 Open Reports → Incident brief on a fresh phone for a labelled simulation. With measured services it shows a local rule-based brief instead. This remains available without a server.
 
 For a generated explanation, configure a trusted HTTPS server following LOCAL_AI.md. Check a service you operate. Open Reports, choose a question and tap Ask AI. Review the payload and confirm the origin and report token. Evidence used shows exactly which numeric summary and matching notes accompanied the local model request. Save AI report exports that snapshot and the model response. The standard PDF font replaces unsupported characters with question marks. The report can contain model-generated text derived from your questions. Review before sharing.
+
+## RC8 visual walkthrough
+
+Choose Try demo on the welcome card, then Replay a 32-second outage. Compare the open incident count with the historical check pass rate. In Reports, tap a service trend bar to inspect its range. The service trend chart requires recorded checks. Amber indicates a group with breaches. Device gauges track the current snapshot. Settings is the final tab. The sparkles open the on-device assistant. Optional model-backed chat remains in Reports. The new app has a separate Android package and a fresh history.

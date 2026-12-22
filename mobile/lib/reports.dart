@@ -1,3 +1,4 @@
+import 'midnight.dart';
 import 'brief.dart';
 import 'prediction.dart';
 import 'replay.dart';
@@ -192,7 +193,7 @@ class _ReportsState extends State<Reports> {
     final list=measured;
     final data=summaries;
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      OutlinedButton.icon(
+      FilledButton.icon(
         icon: const Icon(Icons.play_circle_outline),
         label: const Text('Replay a 32-second outage'),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Replay())),
@@ -248,16 +249,17 @@ class _ReportsState extends State<Reports> {
         icon:const Icon(Icons.picture_as_pdf_outlined),label:const Text('Save offline PDF')),
       if(local.isNotEmpty) Text(local),
       const Divider(height:32),
-      Text('Optional server',style:Theme.of(context).textTheme.titleMedium),
+      const SectionLabel('Optional server'),
       const Text('Publish or read a snapshot. Ask AI also shares your questions. Never enter credentials in a question.'),
       if(list.isNotEmpty) ...[
         const SizedBox(height:12),
         Text('Investigation chat',style:Theme.of(context).textTheme.titleMedium),
         for(final turn in chat) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(turn.question,style:const TextStyle(color:Colors.tealAccent)),
+            Bubble(turn.question,user:true),
+            const SizedBox(height:10),
             Text('${turn.engine} • AI hypothesis • verify against logs'),
-            SelectableText(turn.answer),
+            Bubble(turn.answer),
             ExpansionTile(title:const Text('Evidence used'),children:[
               for(final (i,m) in turn.evidence.indexed)
                 Text('Service ${i+1} • ${describe(m)}'),

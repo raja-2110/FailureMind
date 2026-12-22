@@ -1,3 +1,4 @@
+import 'midnight.dart';
 import 'fleet.dart';
 import 'dart:async';
 import 'boundary.dart';
@@ -56,17 +57,7 @@ class FailureMind extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      scaffoldBackgroundColor:const Color(0xff09131f),
-      appBarTheme:const AppBarTheme(backgroundColor:Color(0xff09131f),scrolledUnderElevation:0),
-      cardTheme:CardThemeData(color:const Color(0xff142332),elevation:0,
-        margin:const EdgeInsets.symmetric(vertical:6),
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:const BorderSide(color:Color(0xff23374a)))),
-      navigationBarTheme:const NavigationBarThemeData(
-        backgroundColor:Color(0xff111f2e),indicatorColor:Color(0xff1a504d),height:72),
-      inputDecorationTheme:const InputDecorationTheme(filled:true,border:OutlineInputBorder()),
-      colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xff52e1bd), brightness: Brightness.dark)),
+    theme: midnightTheme(),
     home: load != null ? Dashboard(load!) : Fleet((server,token) =>
       Dashboard(() => probe(server, token), origin: server)),
   );

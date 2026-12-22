@@ -1,5 +1,6 @@
+import 'midnight.dart';
 import 'package:flutter/material.dart';
-import 'models.dart' show detectDelay;
+import 'models.dart' show detectDelay, riskEstimate;
 import 'monitor.dart';
 import 'shared_failure.dart';
 
@@ -57,15 +58,16 @@ class _PredictionLabState extends State<PredictionLab> {
   Widget panel(String name, String detail, IconData icon, Color color) => Card(
     child: Padding(padding:const EdgeInsets.all(16),child:Column(
       crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Icon(icon,color:color),
-        const SizedBox(height:8),
-        Text(name,style:TextStyle(fontSize:18,fontWeight:FontWeight.w600,color:color)),
+        Row(children:[Icon(icon,color:color),const SizedBox(width:10),
+          Expanded(child:Text(name,style:TextStyle(fontSize:18,fontWeight:FontWeight.w600,color:color)))]),
         const SizedBox(height:8),Text(detail,style:const TextStyle(height:1.45)),
       ])));
   @override
   Widget build(BuildContext context) {
     final s=services[index];
     final demo=index==services.length-1;
+    final risk=riskEstimate(s.outcomes);
+    final rate=risk.value;
     final shared=demo ? null : sharedFailure(services.take(services.length-1).toList());
     return Scaffold(appBar:AppBar(title:const Text('Prediction lab')),
       body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
@@ -76,8 +78,11 @@ class _PredictionLabState extends State<PredictionLab> {
         ],onChanged:(i){if(i!=null) setState(()=>index=i);}),
         Text(demo?'120 fictional checks. No requests are sent.':'${s.outcomes.length} outcomes • reopen for fresh readings'),
         const SizedBox(height:8),
-        panel('Response time',latencyEvidence(s),Icons.timer_outlined,Colors.tealAccent),
-        panel('Next check',forecast(s.outcomes),Icons.insights,Colors.lightBlueAccent),
+        panel('Response time',latencyEvidence(s),Icons.timer_outlined,cyan),
+        panel('Next check',risk.message,Icons.insights,violet),
+        if(rate!=null) Padding(padding:const EdgeInsets.fromLTRB(8,0,8,10),
+          child:LinearProgressIndicator(value:rate,semanticsLabel:'Estimated breach risk',
+            minHeight:6,color:violet,backgroundColor:edge,borderRadius:BorderRadius.circular(6))),
         panel('What to verify',[
           verification(s),
           if(s.rows.isNotEmpty && s.rows.first.code>=300 && s.rows.first.code<400) 'Only the redirect response was checked.',

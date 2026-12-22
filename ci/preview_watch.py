@@ -6,7 +6,7 @@ from visible_target import visible_target
 from pathlib import Path
 from xml.etree import ElementTree
 
-PACKAGE = 'dev.failuremind.rc7'
+PACKAGE = 'dev.failuremind.rc8'
 JOB = '84321'
 
 
@@ -58,11 +58,11 @@ def capture(name):
 previous = Path('previous/FailureMind-RC3.apk')
 if previous.exists():
     adb('install', '-r', str(previous))
-adb('install', '-r', 'apk/FailureMind-RC7.apk')
+adb('install', '-r', 'apk/FailureMind-RC8.apk')
 if previous.exists():
     for package in ('dev.failuremind.failuremind', PACKAGE):
         assert shell('pm', 'path', package).startswith('package:')
-    print('Both RC3 and RC7 are installed')
+    print('Both RC3 and RC8 are installed')
 shell('svc', 'power', 'stayon', 'true')
 shell('settings', 'put', 'system', 'screen_off_timeout', '1800000')
 shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')

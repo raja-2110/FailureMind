@@ -1,3 +1,4 @@
+import 'midnight.dart';
 import 'package:flutter/material.dart';
 import 'monitor.dart';
 
@@ -22,55 +23,40 @@ class ServiceOverview extends StatelessWidget {
         : pending > 0 ? '$pending awaiting checks' : 'No open incidents';
     final mode = [if (live) 'Live', if (background) 'Background'].join(' + ');
     final ratio = total == 0 ? 0.0 : passed / total;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xff13383e), Color(0xff142339)]),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xff30505a)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 10, runSpacing: 4, children: [
-            Text('${services.length} monitored', style: const TextStyle(color: Colors.white70)),
-            Text(mode.isEmpty ? 'Manual checks' : mode),
-          ]),
-          const SizedBox(height: 8),
-          Text(state, style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w700)),
-          if (open > 0 && pending > 0) Text('$pending awaiting checks'),
-          if (total > 0) ...[
-            const SizedBox(height: 12),
-            Wrap(spacing: 12, runSpacing: 6, children: [
-              for (final group in [
-                (passed, 'passed', Colors.tealAccent),
-                (failed, 'breached', Colors.orangeAccent),
-              ])
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.circle, size: 8, color: group.$3),
-                  const SizedBox(width: 5),
-                  Flexible(child: Text('${group.$1} ${group.$2}', style: const TextStyle(fontSize: 12))),
-                ]),
-            ]),
-            const SizedBox(height: 8),
-            Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('${(100 * ratio).toStringAsFixed(1)}% passed',
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text('$passed of $total checks'),
-            ]),
-            const SizedBox(height: 8),
-            TweenAnimationBuilder<double>(
-              duration: const Duration(milliseconds: 350),
-              tween: Tween<double>(begin: 0, end: ratio),
-              builder: (_, value, child) => LinearProgressIndicator(
-                value: value, minHeight: 7, borderRadius: BorderRadius.circular(6),
-                color: Colors.tealAccent, backgroundColor: Colors.orangeAccent,
-                semanticsLabel: 'Sampled check pass rate',
-              ),
-            ),
-          ],
+    final rate = Text('${(100*ratio).toStringAsFixed(1)}% passed',
+        style:const TextStyle(fontWeight:FontWeight.w700,fontSize:23,letterSpacing:-.6));
+    return Container(
+      padding:const EdgeInsets.all(17),
+      decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),
+        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+          colors:[Color(0xff0d3649),Color(0xff162347),Color(0xff251e4c)]),
+        border:Border.all(color:const Color(0xff365878))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Wrap(alignment:WrapAlignment.spaceBetween,spacing:8,runSpacing:4,children:[
+          Text('${services.length} monitored',style:const TextStyle(color:cyan,fontWeight:FontWeight.w600)),
+          Text(mode.isEmpty?'Manual checks':mode,style:const TextStyle(color:muted)),
         ]),
-      ),
-    );
+        const SizedBox(height:10),
+        Row(children:[
+          if(MediaQuery.textScalerOf(context).scale(14)<21 && total>0)...[
+            Dial(ratio,Icons.monitor_heart_outlined,cyan,size:68),const SizedBox(width:14)],
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            if(total>0)rate,
+            Text(state,style:TextStyle(color:color,fontWeight:FontWeight.w600)),
+            if(open>0 && pending>0) Text('$pending awaiting checks'),
+          ])),
+        ]),
+        if(total>0)...[
+          const SizedBox(height:8),
+          LinearProgressIndicator(value:ratio,backgroundColor:amber,color:mint,
+            minHeight:6,borderRadius:BorderRadius.circular(8),semanticsLabel:'Sampled check pass rate'),
+          const SizedBox(height:7),
+          Wrap(alignment:WrapAlignment.spaceBetween,spacing:8,children:[
+            Text('$passed of $total checks'),
+            Text('$failed breached',style:TextStyle(color:failed>0?amber:muted)),
+          ]),
+        ],
+      ]));
   }
 }
 
@@ -82,8 +68,9 @@ class IncidentEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final parts = event.split('\n');
     final recovered = event.startsWith('Recovered');
-    final color = recovered ? Colors.tealAccent : Colors.amberAccent;
-    return Card(child: Padding(
+    final color = recovered ? mint : event.contains('Connection failed') || event.contains('HTTP 5') ? coral : amber;
+    return Card(shape: RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),
+        side:BorderSide(color:color.withAlpha(100))),child: Padding(
       padding: const EdgeInsets.all(14),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(recovered ? Icons.check_circle_outline : Icons.warning_amber, color: color),
