@@ -39,6 +39,15 @@ class LocalTests(unittest.TestCase):
         self.assertIn('How do I verify recovery?',user)
 
     @patch('http.client.HTTPConnection')
+    def test_measured_status_survives_model_omission(self, conn):
+        res = conn.return_value.getresponse.return_value
+        res.status = 200
+        res.read.return_value = b'{"choices":[{"message":{"content":"Check Retry-After."}}]}'
+        self.body['services'] = [dict(checks=2, breaches=1, last=n, p95=250, active=True) for n in (429, 0)]
+        data = self.client.post('/api/v1/investigate', headers=self.auth, json=self.body).json()
+        self.assertEqual(data['answer'], 'S1 HTTP 429, S2 no HTTP response\n\nCheck Retry-After.')
+
+    @patch('http.client.HTTPConnection')
     def test_no_cloud_fallback(self,conn):
         conn.side_effect=ConnectionRefusedError
         with patch('http.client.HTTPSConnection') as cloud:

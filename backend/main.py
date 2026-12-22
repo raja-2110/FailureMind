@@ -268,6 +268,11 @@ def investigate(report: Inquiry, authorization: str = Header(default="")):
                 raise ValueError()
             result = {"answer":answer.strip()[:4000]}
             if local:
+                observed = ", ".join(
+                    f"S{i} HTTP {s.last}" if s.last else f"S{i} no HTTP response"
+                    for i, s in enumerate(report.services, 1)
+                )
+                result["answer"] = (observed + "\n\n" + answer.strip())[:4000]
                 result.update(references=evidence, engine="Ollama / " + model)
             return result
         finally:
