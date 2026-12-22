@@ -89,6 +89,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -no-metrics -camera-back none
+          ram-size: 3072M
           script: python3 ci/smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
