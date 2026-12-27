@@ -83,3 +83,5 @@ Choose Try demo on the welcome card, then Replay a 32-second outage. Compare the
 
 Open Reports and Prediction lab. Select a saved service or the recurring errors example.
 After 61 outcomes, the app replays up to 40 recent decisions using only earlier outcomes retained on the phone. It compares each issued forecast with the smoothed breach rate from the same training prefix. Withheld forecasts count toward coverage only. The replay can differ from what was displayed earlier because only 240 outcomes are retained. A higher model error means the simple rate did better. Changes in traffic or polling can invalidate earlier patterns.
+
+RC9 also requires lower error over the last ten checks. A sudden change can still fool the model before enough new evidence arrives. Use direct checks for incident decisions.

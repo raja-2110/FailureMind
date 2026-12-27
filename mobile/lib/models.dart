@@ -80,17 +80,21 @@ String forecast(List<bool> y) => riskEstimate(y).message;
     return (message:'Insufficient variation to validate a forecast',value:null);
   }
   if (recent<3 || n-recent<3) return (message:'Forecast withheld • need three passes and three breaches in validation',value:null);
-  var loss = 0.0, base = 0.0, early = 0.0;
+  var loss = 0.0, base = 0.0, early = 0.0, recentGap = 0.0;
   for (int i=cut;i<y.length;i++) {
     final actual = y[i] ? 1 : 0;
     final error = model.predict(y[i-2],y[i-1])-actual;
     final priorError = model.prior-actual;
     loss += error*error;
     base += priorError*priorError;
+    if (i >= y.length-10) recentGap += error*error - priorError*priorError;
     if (i == cut + n ~/ 2 - 1) early = loss-base;
   }
   if (loss > .9*base || early >= 0 || loss-base-early >= 0) {
     return (message:'Forecast withheld • require 10% lower Brier error overall and improvement in both validation halves',value:null);
+  }
+  if (recentGap >= 0) {
+    return (message:"Forecast withheld • the model did not beat the baseline over the last 10 checks",value:null);
   }
   final older = y[y.length-2], latest = y.last;
   final j = (older ? 2 : 0) + (latest ? 1 : 0);

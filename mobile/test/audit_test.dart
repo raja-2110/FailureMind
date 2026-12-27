@@ -22,9 +22,17 @@ void main() {
     }
   });
 
+  test('recent reversal overrides strong earlier evidence', () {
+    final history = List.generate(230,(i)=>i.isOdd);
+    expect(riskEstimate(history).value,isNotNull);
+    final changed = riskEstimate([...history,...List.filled(10,true)]);
+    expect(changed.value,isNull);
+    expect(changed.message,contains('last 10'));
+  });
+
   test('synthetic rolling evaluation and CPU timing', () {
     for (final mode in ['independent','clusters','shift']) {
-      final rng = Random(907);
+      final rng = Random(1843);
       var count = 0, eligible = 0;
       var loss = 0.0, base = 0.0;
       final times = <int>[];
