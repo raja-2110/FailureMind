@@ -1,6 +1,6 @@
 import 'midnight.dart';
 import 'package:flutter/material.dart';
-import 'models.dart' show detectDelay, riskEstimate;
+import 'models.dart' show detectDelay, riskEstimate, auditSummary, auditForecasts;
 import 'monitor.dart';
 import 'shared_failure.dart';
 
@@ -83,6 +83,7 @@ class _PredictionLabState extends State<PredictionLab> {
         if(rate!=null) Padding(padding:const EdgeInsets.fromLTRB(8,0,8,10),
           child:LinearProgressIndicator(value:rate,semanticsLabel:'Estimated breach risk',
             minHeight:6,color:violet,backgroundColor:edge,borderRadius:BorderRadius.circular(6))),
+        panel("Forecast history",auditSummary(auditForecasts(s.outcomes)),Icons.history,cyan),
         panel('What to verify',[
           verification(s),
           if(s.rows.isNotEmpty && s.rows.first.code>=300 && s.rows.first.code<400) 'Only the redirect response was checked.',

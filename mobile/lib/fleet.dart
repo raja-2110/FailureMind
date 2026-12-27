@@ -483,7 +483,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             })),
           const SectionLabel('Privacy'),
           ListTile(leading:const Icon(Icons.privacy_tip_outlined),
-            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC8'),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC9'),
             onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
           const SectionLabel('Connections'),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),

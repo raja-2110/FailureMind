@@ -119,3 +119,32 @@ String resourceScore(Map data) {
     'Rule-based snapshot. Hardware condition is unknown.',
   ].join('\n');
 }
+
+// Replay at most 40 decisions. Each prefix excludes its target.
+typedef Audit = ({int eligible, int issued, double loss, double baseline});
+
+Audit auditForecasts(List<bool> history) {
+  final start = max(60, history.length - 40);
+  var issued = 0;
+  var loss = 0.0, baseline = 0.0;
+  for (var i = start; i < history.length; i++) {
+    final prefix = history.sublist(0, i);
+    final p = riskEstimate(prefix).value;
+    if (p == null) continue;
+    final prior = BreachModel(prefix.sublist(0, i * 2 ~/ 3)).prior;
+    final y = history[i] ? 1 : 0;
+    loss += (p-y)*(p-y);
+    baseline += (prior-y)*(prior-y);
+    issued++;
+  }
+  return (eligible:max(0,history.length-start), issued:issued, loss:loss, baseline:baseline);
+}
+
+String auditSummary(Audit a) {
+  if (a.eligible == 0) return 'Replay starts after 61 checks.';
+  final coverage = 'Replay issued ${a.issued} of ${a.eligible} possible forecasts.';
+  if (a.issued == 0) return '$coverage No predictions to score.';
+  return '$coverage\nMean squared error on issued forecasts\n'
+      'Model ${(a.loss/a.issued).toStringAsFixed(3)}  •  Baseline ${(a.baseline/a.issued).toStringAsFixed(3)}\n'
+      '${a.issued < 10 ? "Small sample. " : ""}Each prediction uses only earlier saved outcomes. Lower is better.';
+}

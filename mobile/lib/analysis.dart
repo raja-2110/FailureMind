@@ -96,11 +96,11 @@ Future<Uint8List> reliabilityPdf(List<Map<String,dynamic>> summaries, {String? e
   final doc=pw.Document(title:'FailureMind reliability report');
   final now=DateTime.now().toUtc().toIso8601String();
   doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a4,margin:const pw.EdgeInsets.all(38),
-    footer:(context)=>pw.Text('FailureMind 1.0 RC8    /    ${context.pageNumber}',style:const pw.TextStyle(fontSize:9)),
+    footer:(context)=>pw.Text('FailureMind 1.0 RC9    /    ${context.pageNumber}',style:const pw.TextStyle(fontSize:9)),
     build:(context)=>[
       pw.Container(width:double.infinity,color:PdfColor.fromHex('#111D34'),padding:const pw.EdgeInsets.all(18),
         child:pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.start,children:[
-          pw.Text('FAILUREMIND     /     RC8',style:pw.TextStyle(color:PdfColor.fromHex('#53DEFF'),fontWeight:pw.FontWeight.bold)),
+          pw.Text('FAILUREMIND     /     RC9',style:pw.TextStyle(color:PdfColor.fromHex('#53DEFF'),fontWeight:pw.FontWeight.bold)),
           pw.SizedBox(height:8),
           pw.Text(explanation==null?'Service reliability':'Incident investigation',
             style:pw.TextStyle(fontSize:24,color:PdfColors.white,fontWeight:pw.FontWeight.bold)),
