@@ -35,7 +35,16 @@ Future<Result> measure(Uri uri) async {
 
 class Service {
   final Uri url;
-  int limit = 1500;
+  int _limit = 1500;
+  int _consistent = 0;
+  int get limit => _limit;
+  set limit(int value) {
+    if (value <= 0) throw const FormatException('Invalid service limit');
+    if (_limit != value) _consistent = 0;
+    _limit = value;
+  }
+
+  List<bool> get forecastHistory => outcomes.sublist(outcomes.length - _consistent);
   int get breaches => outcomes.reversed.take(rows.length).where((v)=>v).length;
   int get priority {
     if (!open || rows.isEmpty) return 0;
@@ -65,6 +74,11 @@ class Service {
     final bad = r.code < 200 || r.code >= 400 || r.ms >= (sampledLimit ?? limit);
     outcomes.add(bad);
     if (outcomes.length > 240) outcomes.removeAt(0);
+    if ((sampledLimit ?? limit) != limit) {
+      _consistent = 0;
+    } else if (_consistent < outcomes.length) {
+      _consistent++;
+    }
     good = bad ? 0 : good + 1;
     final escalated = open && previous < 3 && priority == 3;
     if ((bad && !open) || escalated || (open && good >= 2)) {
@@ -83,7 +97,7 @@ extension Evidence on Service {
   String encode() => jsonEncode({
     'limit':limit, 'url':url.toString(), 'open':open, 'good':good, 'events':events,
     'dependencies':dependencies.toList(),
-    'outcomes':outcomes, 'signal':signal,
+    'consistent':_consistent, 'outcomes':outcomes, 'signal':signal,
     'rows':[for (final r in rows) [r.code,r.ms,r.at.microsecondsSinceEpoch]]
   });
 
@@ -109,8 +123,20 @@ Service decodeService(String encoded) {
   s.dependencies.addAll(((d['dependencies'] ?? []) as List).cast<String>());
   s.events.addAll((d['events'] as List).cast<String>());
   s.outcomes.addAll((d['outcomes'] as List).cast<bool>());
+  // Older records lack per-limit provenance. Keep the history for reports.
+  s._consistent = d['consistent'] ?? 0;
+  if (s.outcomes.length > 240 || s.events.length > 20 || s.good < 0 ||
+      s._consistent < 0 || s._consistent > s.outcomes.length ||
+      d['rows'] is! List || d['rows'].length > 20 ||
+      d['rows'].length > s.outcomes.length) {
+    throw const FormatException('Inconsistent monitoring history');
+  }
   s.signal = d['signal'];
   for (final r in d['rows']) {
+    if (r is! List || r.length != 3 || r[0] is! int || r[1] is! int ||
+        r[0] < 0 || r[0] > 599 || r[1] < 0) {
+      throw const FormatException('Invalid check');
+    }
     s.rows.add((code:r[0] as int, ms:r[1] as int, at:DateTime.fromMicrosecondsSinceEpoch(r[2])));
   }
   return s;

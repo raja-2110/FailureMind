@@ -233,7 +233,7 @@ class _ReportsState extends State<Reports> {
                   Text(list[i].investigation),
                   Text(list[i].drift),
                   const Divider(),
-                  Text(forecast(list[i].outcomes)),
+                  Text(forecast(list[i].forecastHistory)),
                   const SizedBox(height:14),
                   for(final r in list[i].rows.take(5)) Text('${r.at.toString().split(".").first}  •  ${r.code==0?"Failed":"HTTP ${r.code}"}  •  ${r.ms} ms'),
                 ])))),

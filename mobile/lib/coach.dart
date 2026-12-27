@@ -11,7 +11,7 @@ String localBrief(List<Service> services, int topic) {
         'No overlapping connection failures found across different hosts in the latest retained episodes. Check individual response codes.';
   }
   if (topic == 2) {
-    return checked.map((s) => '${s.url.authority}${s.url.path}\n${forecast(s.outcomes)}').join('\n\n');
+    return checked.map((s) => '${s.url.authority}${s.url.path}\n${forecast(s.forecastHistory)}').join('\n\n');
   }
   return checked.map((s) {
     final row = s.rows.first;

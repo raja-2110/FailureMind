@@ -1,8 +1,8 @@
-# FailureMind 1.0 RC9 | Android guide
+# FailureMind 1.0 RC10 | Android guide
 
 ## Keep RC3 installed
 
-The RC9 preview installs separately as FailureMind RC9 (dev.failuremind.rc9). Open that icon. RC3 through RC8 retain their own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
+The RC10 preview installs separately as FailureMind RC10 (dev.failuremind.rc10). Open that icon. RC3 through RC9 retain their own history, permissions and services. The new sandbox starts empty. Keep only one copy monitoring the same service to avoid duplicate alerts. Replay works before configuring services. Temporary signing can still affect updates between preview builds.
 
 ## Prediction lab
 
@@ -36,7 +36,7 @@ Tap the heartbeat icon at the top left to open Phone check. Wait for seven resul
 
 ## Install
 
-Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC9.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
+Download the ARM64 and x86-64 evaluation bundle on a compatible Android device. Extract the ZIP before installing. Keep SHA256SUMS with the files. On Windows run Get-FileHash .\FailureMind-RC10.apk -Algorithm SHA256 in PowerShell and compare the result with SHA256SUMS. On Linux run sha256sum -c SHA256SUMS. The checksum detects changed bytes. Use only artifacts from your private repository.
 
 This evaluation APK uses temporary signing. Android may reject an update from a different signing key. Before removing an old installation, export any needed reports. Uninstalling erases app data and reports cannot restore monitoring history. A physical phone upgrade has not been verified.
 
@@ -75,7 +75,7 @@ Open Reports → Incident brief on a fresh phone for a labelled simulation. With
 
 For a generated explanation, configure a trusted HTTPS server following LOCAL_AI.md. Check a service you operate. Open Reports, choose a question and tap Ask AI. Review the payload and confirm the origin and report token. Evidence used shows exactly which numeric summary and matching notes accompanied the local model request. Save AI report exports that snapshot and the model response. The standard PDF font replaces unsupported characters with question marks. The report can contain model-generated text derived from your questions. Review before sharing.
 
-## RC9 visual walkthrough
+## RC10 visual walkthrough
 
 Choose Try demo on the welcome card, then Replay a 32-second outage. Compare the open incident count with the historical check pass rate. In Reports, tap a service trend bar to inspect its range. The service trend chart requires recorded checks. Amber indicates a group with breaches. Device gauges track the current snapshot. Settings is the final tab. The sparkles open the on-device assistant. Optional model-backed chat remains in Reports. The new app has a separate Android package and a fresh history.
 
@@ -85,3 +85,15 @@ Open Reports and Prediction lab. Select a saved service or the recurring errors 
 After 61 outcomes, the app replays up to 40 recent decisions using only earlier outcomes retained on the phone. It compares each issued forecast with the smoothed breach rate from the same training prefix. Withheld forecasts count toward coverage only. The replay can differ from what was displayed earlier because only 240 outcomes are retained. A higher model error means the simple rate did better. Changes in traffic or polling can invalidate earlier patterns.
 
 RC9 also requires lower error over the last ten checks. A sudden change can still fool the model before enough new evidence arrives. Use direct checks for incident decisions.
+
+## Final phone acceptance
+
+Install only FailureMind-RC10.apk. The AAB is a build artifact for packaging tests. Both use a temporary evaluation signature. A previous candidate can stay installed with monitoring disabled.
+
+1. On the Oppo F19, open RC10 and run Device → Phone check. Record unavailable readings separately from app failures.
+2. Open Reports and replay the sample outage. Expect 14 passes initially, two incidents while disconnected, then 18 passes in 22 checks with zero open incidents. Check the offline assistant and generate a sample PDF.
+3. Add a read-only HTTPS endpoint you control and run a check. Change the latency limit. Old results should remain and Prediction lab should restart learning. A queued result from a previous limit also restarts learning.
+4. Reopen the app. Check the saved service and limit. If testing scheduled checks, allow notifications and compare timestamps after several scheduling intervals with the screen locked. Record any ColorOS power restrictions. Turn off monitoring after testing.
+5. Test optional server functions only against your own trusted HTTPS backend. Keep tokens out of reports. Confirm the service list and consent flow before sending any data.
+
+Retain the Android version, app version, failed step and a redacted screenshot for each issue. Before public distribution, verify the permanent application ID, owner signing, upgrade behavior and real-world forecast quality.

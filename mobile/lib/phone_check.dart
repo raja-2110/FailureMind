@@ -66,7 +66,7 @@ Future<Results> runChecks() async {
 }
 
 String reportText(Results results) => [
-  'FailureMind RC9 phone check',
+  'FailureMind RC10 phone check',
   for (final item in results.entries)
     '${item.key}: ${item.value ? "OK" : "Unavailable"}',
 ].join('\n');

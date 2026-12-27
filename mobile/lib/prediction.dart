@@ -66,7 +66,7 @@ class _PredictionLabState extends State<PredictionLab> {
   Widget build(BuildContext context) {
     final s=services[index];
     final demo=index==services.length-1;
-    final risk=riskEstimate(s.outcomes);
+    final risk=riskEstimate(s.forecastHistory);
     final rate=risk.value;
     final shared=demo ? null : sharedFailure(services.take(services.length-1).toList());
     return Scaffold(appBar:AppBar(title:const Text('Prediction lab')),
@@ -76,14 +76,14 @@ class _PredictionLabState extends State<PredictionLab> {
           for(final (i,item) in services.indexed)
             DropdownMenuItem(value:i,child:Text(i==services.length-1?'Example • recurring errors':item.url.toString(),overflow:TextOverflow.ellipsis)),
         ],onChanged:(i){if(i!=null) setState(()=>index=i);}),
-        Text(demo?'120 fictional checks. No requests are sent.':'${s.outcomes.length} outcomes • reopen for fresh readings'),
+        Text(demo?'120 fictional checks. No requests are sent.':'${s.forecastHistory.length} checks at current limit • reopen for fresh readings'),
         const SizedBox(height:8),
         panel('Response time',latencyEvidence(s),Icons.timer_outlined,cyan),
         panel('Next check',risk.message,Icons.insights,violet),
         if(rate!=null) Padding(padding:const EdgeInsets.fromLTRB(8,0,8,10),
           child:LinearProgressIndicator(value:rate,semanticsLabel:'Estimated breach risk',
             minHeight:6,color:violet,backgroundColor:edge,borderRadius:BorderRadius.circular(6))),
-        panel("Forecast history",auditSummary(auditForecasts(s.outcomes)),Icons.history,cyan),
+        panel("Forecast history",auditSummary(auditForecasts(s.forecastHistory)),Icons.history,cyan),
         panel('What to verify',[
           verification(s),
           if(s.rows.isNotEmpty && s.rows.first.code>=300 && s.rows.first.code<400) 'Only the redirect response was checked.',

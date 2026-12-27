@@ -19,7 +19,7 @@ String answer(List<Service> fleet, Service s, String input) {
     return sharedFailure(fleet) ?? 'No overlapping connection failures on distinct hosts in the latest retained incidents. Compare another network before drawing conclusions.';
   }
   if (RegExp(r'risk|predict|forecast|next check|will it').hasMatch(q)) {
-    return '${forecast(s.outcomes)}\nThis estimates a threshold breach on the next sample. It cannot predict exact downtime.';
+    return '${forecast(s.forecastHistory)}\nThis estimates a threshold breach on the next sample. It cannot predict exact downtime.';
   }
   if (RegExp(r'slow|latency|anomal|speed|trend').hasMatch(q)) {
     if (row.code == 0) return 'The last connection produced no HTTP response. There is no response latency to compare.';

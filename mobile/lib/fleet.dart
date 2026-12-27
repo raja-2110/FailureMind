@@ -134,7 +134,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
           Text('$next ms',style:Theme.of(context).textTheme.headlineMedium),
           Slider(min:250,max:7500,divisions:29,value:next.toDouble(),
             onChanged:(v)=>update(()=>next=v.round())),
-          const Text('Applies to new checks. Previous outcomes keep their original thresholds.'),
+          const Text('Applies to new checks. History stays intact. Changing the limit restarts forecast learning.'),
         ]),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
@@ -315,7 +315,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
         Text(s.investigation),
         const SizedBox(height: 12),
         Text('Next check', style: Theme.of(context).textTheme.titleMedium),
-        Text(forecast(s.outcomes)),
+        Text(forecast(s.forecastHistory)),
         if (s.signal != null) Text(s.signal!, style: const TextStyle(color: Colors.amber)),
         if (latest != null) ...[
           const SizedBox(height: 12),
@@ -483,7 +483,7 @@ class _FleetState extends State<Fleet> with WidgetsBindingObserver {
             })),
           const SectionLabel('Privacy'),
           ListTile(leading:const Icon(Icons.privacy_tip_outlined),
-            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC9'),
+            title:const Text('Privacy and help'),subtitle:const Text('FailureMind 1.0 RC10'),
             onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const Guide()))),
           const SectionLabel('Connections'),
           ListTile(leading: const Icon(Icons.cloud_outlined), title: const Text('HTTPS server'),
