@@ -97,7 +97,7 @@ shutil.copyfile(root / "AppReview.kt", activity.with_name("AppReview.kt"))
 # Preview builds coexist with RC3 and have an independent Android sandbox.
 gradle = android / "app/build.gradle.kts"
 original_id = "dev.failuremind.failuremind"
-preview_id = "dev.failuremind.rc10"
+preview_id = "dev.failuremind.rc11"
 build = gradle.read_text(encoding="utf8").replace(original_id, preview_id)
 if f'applicationId = "{preview_id}"' not in build or f'namespace = "{preview_id}"' not in build:
     raise RuntimeError("Unexpected Android template. Verify preview ID before packaging.")
@@ -106,4 +106,14 @@ for kotlin in (activity, activity.with_name("AppReview.kt")):
     kotlin.write_text(kotlin.read_text(encoding="utf8").replace(
         "package " + original_id, "package " + preview_id), encoding="utf8")
 manifest.write_text(manifest.read_text(encoding="utf8").replace(
-    'android:label="FailureMind"', 'android:label="FailureMind RC10"'), encoding="utf8")
+    'android:label="FailureMind"', 'android:label="FailureMind RC11"'), encoding="utf8")
+
+# Reduce transfer size while retaining one APK for ARM64 and emulator checks.
+if "jniLibs.useLegacyPackaging" not in build:
+    gradle.write_text(build + """
+android {
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+}
+""", encoding="utf8")

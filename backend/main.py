@@ -9,7 +9,7 @@ if __package__:
 else:
     from guidance import retrieve
 
-app = FastAPI(title="FailureMind", version="1.0.0-rc.10")
+app = FastAPI(title="FailureMind", version="1.0.0-rc.11")
 
 
 def connect():

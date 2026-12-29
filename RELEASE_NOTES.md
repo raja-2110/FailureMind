@@ -1,7 +1,8 @@
-# FailureMind 1.0.0-rc.10
+# FailureMind 1.0.0-rc.11
 
 Android ARM64 and x86-64 evaluation build. Use the included guide to install and verify the APK.
 
+- RC11 compresses Android native libraries for direct APK downloads. Installation extracts these libraries and requires additional device storage.
 - RC10 separates forecasting history by latency limit, validates restored records and adds an Android App Bundle.
 - RC9 adds a rolling forecast audit in Prediction lab and a reproducible synthetic benchmark.
 - RC8 introduces the midnight theme, interactive pass-rate bars, new device gauges, revised navigation, chat bubbles and a redesigned report.
@@ -17,7 +18,7 @@ Android ARM64 and x86-64 evaluation build. Use the included guide to install and
 - Save numbered PDF reports. Server snapshots and provider-backed investigation are optional.
 - RC1 checks new endpoints individually, adds reduced polling, scopes chat to one server, limits incoming JSON, prunes the native queue on schedule updates and confirms local service deletion.
 
-The RC10 evaluation APK uses Skia for rendering compatibility during Android emulator tests.
+The RC11 evaluation APK uses Skia for rendering compatibility during Android emulator tests.
 
 ## Release gates
 

@@ -59,7 +59,7 @@ void main() {
         expect(loss,lessThan(base));
       }
       // ignore: avoid_print
-      print('RC10BENCH $mode $count/$eligible lossSum=$loss baseSum=$base p95us=${times[94]}');
+      print('RC11BENCH $mode $count/$eligible lossSum=$loss baseSum=$base p95us=${times[94]}');
     }
   });
 }
